@@ -1,0 +1,62 @@
+:root{color-scheme:dark;--ink:#f6efe6;--dim:#cfc3bb;--jade:#9fe0b4;--gold:#ecc987;--el:#2f9dff;--panel:rgba(28,21,27,.82);--serif:"Gowun Batang","Nanum Myeongjo",serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#3a2c30;color:var(--ink);font:15px/1.5 "Noto Sans KR",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+kbd{font:500 12px/1 "Noto Sans KR",sans-serif;background:rgba(20,14,18,.75);border-radius:4px;padding:4px 6px;color:var(--ink)}
+svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(20,8,12,.7);transition:opacity .3s}
+#hud.off{opacity:0}
+#me{position:absolute;left:28px;top:22px;width:min(320px,42vw)}
+#me h2{font:700 21px/1.3 var(--serif);margin-bottom:6px}#me small{font:400 13px "Noto Sans KR";color:var(--dim);margin-left:6px}
+.bar{position:relative;height:9px;background:rgba(18,10,16,.55);clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.bar i{position:absolute;inset:0;transform-origin:left;background:var(--jade)}
+.hp{height:13px}#hpL{background:#f2dfc2;transition:transform .7s .25s}.hp span{position:absolute;right:12px;top:-1px;font:500 11px/15px "Noto Sans KR";color:#fff}
+.st{height:5px;margin-top:4px;width:78%}.st i{background:var(--gold)}
+#gear{font-size:13px;color:var(--dim);margin-top:7px}
+#quest{position:absolute;right:28px;top:22px;text-align:right}#quest h3{font:700 18px var(--serif);color:var(--gold)}#quest p{font-size:14px}#quest .done{color:var(--jade)}
+#map{position:absolute;left:28px;bottom:26px;width:150px;height:150px;border-radius:50%;box-shadow:0 0 0 2px rgba(236,201,135,.55),0 0 0 6px rgba(28,18,24,.45)}
+#boss{position:absolute;top:26px;left:50%;translate:-50% 0;width:min(440px,34vw);text-align:center}#boss b{font:700 18px var(--serif)}#boss .bar{height:8px;clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%,0 50%)}#bh{background:#e8553a!important}
+#combo{position:absolute;right:9vw;top:36%;opacity:0;transition:opacity .4s;text-align:right}#combo.on{opacity:1;transition:none}#combo b{font:700 58px/1 var(--serif);color:var(--ink)}#combo span{font:400 20px var(--serif);margin-left:6px;color:var(--gold)}
+#float>*{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}
+.dmg{font:700 24px/1 "Noto Sans KR";color:#fff;-webkit-text-stroke:3px rgba(40,14,30,.75);paint-order:stroke fill}.dmg.crit{font-size:36px;color:#ffdf8a}.dmg.me{color:#ff7a6a}.dmg.ok{color:#a8ecff;font-family:var(--serif)}
+.eb{width:84px;text-align:center;font-size:12px}.eb u{display:block;height:5px;background:rgba(18,10,16,.65);margin-top:2px}.eb u i{display:block;height:100%;background:#e8553a;transform-origin:left}
+#cross{position:absolute;width:30px;height:30px;left:0;top:0;border:2px solid var(--gold);border-radius:50%;opacity:0;box-shadow:0 0 8px rgba(236,201,135,.7)}
+#btns{position:absolute;right:28px;bottom:28px;display:flex;align-items:flex-end;gap:16px}
+#btns button{position:relative;pointer-events:auto;width:52px;height:52px;border-radius:50%;background:rgba(28,18,26,.55);box-shadow:inset 0 0 0 1.5px rgba(246,239,230,.45);display:grid;place-items:center}
+#btns svg{width:56%;height:56%}#btns .big{width:74px;height:74px}#btns kbd{position:absolute;bottom:-11px;left:50%;translate:-50% 0}
+#btns em{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;font:700 20px "Noto Sans KR";background:conic-gradient(rgba(12,6,12,.72) var(--p,0%),transparent 0)}
+#bE{color:#fff;background:color-mix(in srgb,var(--el) 48%,rgba(28,18,26,.5))!important}
+#bQ::before{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(0deg,var(--el) var(--e,0%),transparent 0);opacity:.75;clip-path:circle(50%)}#bQ svg{position:relative}
+#bQ.full{box-shadow:0 0 0 2px #fff,0 0 24px 6px var(--el)!important}
+#btns #bAtk,#stick,#tkeys{display:none}
+.cd svg{opacity:.18}
+#stick{position:absolute;width:124px;height:124px;border-radius:50%;background:rgba(28,18,26,.35);box-shadow:inset 0 0 0 1.5px rgba(246,239,230,.35)}#stick i{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(246,239,230,.6)}
+#skillname{position:absolute;left:8vw;top:26%;opacity:0;writing-mode:vertical-rl;display:flex;gap:10px;align-items:flex-start}#skillname b{font:400 clamp(70px,15vh,140px)/1 "Nanum Brush Script","Gowun Batang",serif;color:#fff;text-shadow:0 0 26px var(--el),0 2px 6px rgba(0,0,0,.5)}#skillname span{font:700 20px var(--serif);color:var(--gold);letter-spacing:.2em;margin-top:14px}
+#skillname.on{animation:nm 1.9s both}@keyframes nm{0%{opacity:0;clip-path:inset(0 0 100% 0)}18%{opacity:1;clip-path:inset(0 0 0 0)}75%{opacity:1}100%{opacity:0}}
+#toast{position:absolute;left:50%;top:21%;translate:-50% 0;font:700 20px var(--serif);opacity:0;transition:opacity .4s;text-align:center}#toast.on{opacity:1}
+#vig{position:absolute;inset:0;box-shadow:inset 0 0 140px 30px rgba(200,20,20,.75);opacity:0}
+#title{position:fixed;inset:0;display:flex;align-items:center;padding:0 7vw;background:linear-gradient(90deg,rgba(30,18,24,.86),rgba(30,18,24,.35) 55%,transparent 75%);transition:opacity .8s;overflow:auto;touch-action:auto}
+#title.gone{opacity:0;pointer-events:none}
+#title>div{max-width:470px;padding:20px 0}
+h1{font:400 clamp(84px,19vh,170px)/.9 "Nanum Brush Script","Gowun Batang",serif}
+#title p{font:400 18px var(--serif);color:var(--dim)}
+#go{margin:26px 0;min-height:52px;padding:0 34px;background:var(--gold);color:#2a1a1c;font:700 19px var(--serif);clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}#go:disabled{background:#8c7b70;cursor:progress}#go:not(:disabled):hover{background:#ffe0a4}
+#keys div{display:flex;gap:16px;padding:3px 0;font-size:14px}#keys dt{width:84px;flex:none;color:var(--gold);font-weight:500}
+#panel{position:fixed;right:0;top:0;bottom:0;width:min(440px,52vw);background:var(--panel);padding:26px 28px;overflow:auto;touch-action:pan-y}
+#panel header{display:flex;justify-content:space-between;align-items:center}#panel h2{font:700 28px var(--serif)}#close{min-height:44px}
+#tabs{display:flex;gap:22px;margin:14px 0}#tabs button{min-height:44px;font:700 18px var(--serif);color:var(--dim);border-bottom:2px solid transparent}#tabs .on{color:var(--ink);border-color:var(--gold)}
+#items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#items button{padding:0 0 10px;background:rgba(246,239,230,.08);text-align:center;font:700 16px var(--serif)}#items .on{box-shadow:0 0 0 2px var(--gold)}#items small{display:block;font:400 13px "Noto Sans KR";color:var(--dim)}
+#items .pic{height:92px;display:grid;place-items:center;margin-bottom:8px}#items svg{height:76px;width:76px}
+.s5{background:linear-gradient(160deg,#7a5230,#c08a46)}.s4{background:linear-gradient(160deg,#463c70,#8268ac)}
+#detail{margin-top:20px}#detail h3{font:700 24px var(--serif)}#detail h3 small{font-size:16px;color:var(--gold);margin-left:8px}#detail>p{color:var(--dim);margin:4px 0 14px}
+#detail table{width:100%;border-collapse:collapse}#detail td{padding:6px 0;border-bottom:1px solid rgba(246,239,230,.14)}#detail td+td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.up{color:var(--jade)}.dn{color:#ff8f7e}
+body.touch #btns #bAtk{display:grid;width:88px;height:88px}body.touch kbd,body.touch #keys{display:none}body.touch #tkeys,body.touch #stick{display:block}
+body.touch #stick{left:34px;bottom:30px;opacity:.7}body.touch #map{left:auto;right:28px;top:98px;bottom:auto;width:92px;height:92px}
+body.touch #btns{gap:12px;right:18px;bottom:18px;display:grid;grid-template-columns:repeat(3,auto);place-items:center}
+@media(max-height:480px){#me{top:12px}#quest{top:12px}#me h2{font-size:17px}#gear{display:none}body.touch #btns .big{width:60px;height:60px}body.touch #btns #bAtk{width:72px;height:72px}#title p{font-size:15px}#go{margin:12px 0}#items .pic{height:60px}}
+@media(max-width:640px){#quest h3{font-size:15px}#quest p{font-size:13px}#boss{top:112px;width:60vw}#panel{top:auto;left:0;width:100%;height:56%;padding:16px 18px}#me{left:16px}#quest{right:16px}}
+@media(prefers-reduced-motion:reduce){#skillname.on{animation-timing-function:steps(1)}}

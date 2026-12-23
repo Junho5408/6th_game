@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>운검록 액션 테스트</title>
+<meta name="claude:search" content="무협 검사를 직접 조작하는 3인칭 3D 액션 게임 프로토타입. 단풍 숲과 비무대에서 5연격, 검기, 만검귀종, 경공을 쓰고 무기와 방어구를 바꿔 입는다. 원신풍 카툰 렌더링 오픈월드 액션 RPG 테스트판. Wuxia swordsman third-person anime action demo in three.js.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&display=swap">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <section id="me"><h2>운휘 <small>무림 초출 · Lv.20</small></h2><div class="bar hp"><i id="hpL"></i><i id="hp"></i><span id="hpT"></span></div><div class="bar st"><i id="st"></i></div><p id="gear"></p></section>
+  <section id="quest"><h3>검은 안개의 비무대</h3><p>그림자 무사 처치 <b id="kc">0</b>/5</p><p>흑풍 검귀 처치 <b id="bc">0</b>/1</p></section>
+  <canvas id="map" width="300" height="300"></canvas>
+  <div id="boss" hidden><b>흑풍 검귀</b><div class="bar"><i id="bh"></i></div></div>
+  <div id="combo"><b></b><span>연격</span></div>
+  <div id="float"></div>
+  <div id="cross"></div>
+  <div id="btns">
+    <button id="bGear" aria-label="장비창"><svg viewBox="0 0 24 24"><path d="M7 3 3 6l2 4 2-1v12h10V9l2 1 2-4-4-3-3 2h-4z"/></svg><kbd>C</kbd></button>
+    <button id="bDash" aria-label="경공 회피"><svg viewBox="0 0 24 24"><path d="M3 8h9M2 12h7M4 16h6M13 5l7 7-7 7"/></svg><kbd>Shift</kbd></button>
+    <button id="bJump" aria-label="도약"><svg viewBox="0 0 24 24"><path d="M6 14l6-7 6 7M6 20l6-7 6 7"/></svg><kbd>Space</kbd></button>
+    <button id="bE" class="big" aria-label="청명검기"><svg viewBox="0 0 24 24"><path d="M4 20C3 10 9 4 20 4 12 7 8 12 4 20zM9 19c0-5 4-9 10-10-5 2-8 5-10 10z"/></svg><em></em><kbd>E</kbd></button>
+    <button id="bQ" class="big ult" aria-label="만검귀종"><svg viewBox="0 0 24 24"><path d="M12 2v15M9 15h6M12 17v5M5 6v10M3.500 14.500h3M19 6v10M17.500 14.500h3"/></svg><em></em><kbd>Q</kbd></button>
+    <button id="bAtk" class="big" aria-label="공격"><svg viewBox="0 0 24 24"><path d="M20 3 9 14M6 12l6 6M8 16l-4 4"/></svg></button>
+  </div>
+  <div id="stick"><i></i></div>
+  <div id="skillname"><b></b><span></span></div>
+  <div id="toast"></div><div id="vig"></div>
+</div>
+<aside id="panel" hidden>
+  <header><h2>장비</h2><button id="close" aria-label="닫기">닫기 <kbd>C</kbd></button></header>
+  <div id="tabs"><button data-t="w">무기</button><button data-t="a">방어구</button></div>
+  <div id="items"></div>
+  <div id="detail"></div>
+</aside>
+<main id="title">
+  <div><h1>운검록</h1><p>구름을 베는 검 — 액션 테스트판</p>
+  <button id="go" disabled>숲을 불러오는 중…</button>
+  <dl id="keys"><div><dt>W A S D</dt><dd>이동 (Shift 꾹 = 경공 질주)</dd></div><div><dt>마우스</dt><dd>시점, 휠로 거리 조절</dd></div><div><dt>좌클릭</dt><dd>5연격</dd></div><div><dt>Shift</dt><dd>회피</dd></div><div><dt>Space</dt><dd>도약 → 2단 도약 → 꾹 눌러 활공</dd></div><div><dt>E / Q</dt><dd>청명검기 / 만검귀종</dd></div><div><dt>Tab / C</dt><dd>적 고정 / 장비창</dd></div><div><dt>M / Esc</dt><dd>소리 / 커서 꺼내기</dd></div></dl>
+  <p id="tkeys">왼쪽 화면을 끌어 이동하고, 오른쪽 화면을 끌어 시점을 돌립니다. 가로 화면을 권장해요.</p></div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
