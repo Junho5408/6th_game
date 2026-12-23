@@ -6,7 +6,7 @@
 필요: numpy, pillow"""
 import sys, io, json, struct, base64, math
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 SCALE, LEG, HEAD = .995, 1.08, .93
 src, out = sys.argv[1], sys.argv[2].rstrip('/')
@@ -93,6 +93,19 @@ for q in hair['primitives']:
             q = ctr + (P0 - ctr) * w * np.array([thin, 1, thin]); r = q - c; a = np.arctan2(r[:, 0], r[:, 2]) + s * sweep; R = np.hypot(r[:, 0], r[:, 2]) * (1 + lift * np.sin(t * np.pi)); return np.stack([np.sin(a) * R, top - (top - q[:, 1]) * longer, np.cos(a) * R + c[2]], 1)
         if ax < .03 and wisp < 3: L.append({**p, 'P': comb(t ** 1.5 * (.1 + .07 * wisp), .42, 1 - t * (.04 + .05 * wisp), .06)}); wisp += 1  # 이마에 흘러내린 잔머리
         p['P'] = comb(t ** .95 * (.47 - ax * 1.5), 1, 1 + t * np.clip(.16 + ax * 7.5, 0, .75), .045)
+    else:  # 옆·뒷머리: 뭉툭한 끝을 붓끝처럼 모으고 길이를 조금씩 다르게
+        _, wl = np.unique(np.round(P, 4), axis=0, return_inverse=True); wl = wl.ravel(); lab = np.arange(wl.max() + 1); T3 = wl[p['I']]
+        while True:  # 이어진 조각(가닥)마다 번호 매기기
+            m = lab[T3].min(1); nl = lab.copy(); [np.minimum.at(nl, T3[:, k], m) for k in range(3)]
+            if (nl == lab).all(): break
+            lab = nl
+        P = P.copy(); lb = lab[wl]
+        for ci, cc in enumerate(np.unique(lb)):
+            vi = np.nonzero(lb == cc)[0]; Q = P[vi]; hi, l0 = Q[:, 1].max(), Q[:, 1].min()
+            if hi - l0 < .06: continue
+            t = (hi - Q[:, 1]) / (hi - l0); z = np.linspace(0, 1, 15); cb = np.array([Q[abs(t - q0) < .07].mean(0) if (abs(t - q0) < .07).any() else [np.nan] * 3 for q0 in z]); ok = ~np.isnan(cb[:, 0]); ctr = np.stack([np.interp(t, z[ok], cb[ok, k]) for k in range(3)], 1); ctr[:, 1] = Q[:, 1]
+            k = np.clip((t - .6) / .4, 0, 1)[:, None]; Q = ctr + (Q - ctr) * (1 - .94 * k ** 1.5); Q[:, 1] -= k[:, 0] ** 1.5 * (.01 + .04 * ((len(L) * 7 + ci * 3) % 5) / 4); P[vi] = Q
+        p['P'] = P
     L.append(p)
 parts['hair'] = joinp(L)
 bd = skin(body); cap = [q for q in body['primitives'] if 'HairBack' in mname(q)]; parts['cap'] = pick(bd, tri(cap[0]))
@@ -151,13 +164,34 @@ def img(k): i = g['images'][k]; v = g['bufferViews'][i['bufferView']]; return Im
 mp = {t['name']: g['textures'][t['textureProperties']['_MainTex']]['source'] for t in g['extensions']['VRM']['materialProperties']}
 def tx(name, key, size, fn=None):
     a = img(next(v for k, v in mp.items() if key in k)).resize(size, Image.LANCZOS); a = fn(a) if fn else a; a.save(f'{out}/{name}.webp', quality=90, method=6)
-def iris(a):  # 눈동자: 깊은 남색 → 은청색
-    q = np.asarray(a).astype(float); l = q[..., :3].max(-1) / 255; h = q.shape[0]; t = np.clip(l * 1.15, 0, 1)[..., None]; c0, c1, c2 = map(np.array, ([14, 18, 46], [58, 104, 190], [206, 240, 255])); r = np.where(t < .5, c0 + (c1 - c0) * t * 2, c1 + (c2 - c1) * (t * 2 - 1)); return Image.fromarray(np.dstack([r, q[..., 3]]).astype('u1'))
+opaque = lambda a: Image.fromarray(np.dstack([np.asarray(a)[..., :3], np.full(a.size[::-1], 255, 'u1')]))
+def draw_iris(a):  # 눈동자를 새로 그린다: 짙은 테 → 남보라 → 하늘빛, 방사 무늬와 아래쪽 반사광
+    q = np.asarray(a).astype(float); A = q[..., 3]; h, wd = A.shape; o = np.zeros((h, wd, 4)); o[..., 3] = A; rnd = np.random.default_rng(3); ray = np.convolve(np.tile(rnd.random(90), 3), [.25, .5, .25], 'same')[90:180]
+    mix = lambda a0, b0, t: a0 + (b0 - a0) * t[..., None]; st = lambda a0, b0, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a0) / (b0 - a0), 0, 1))
+    for x0, x1 in ((0, wd // 2), (wd // 2, wd)):
+        ys, xs = np.nonzero(A[:, x0:x1] > 128); cx, cy, rx, ry = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2, (xs.max() - xs.min()) / 2, (ys.max() - ys.min()) / 2; Y, X = np.mgrid[0:h, 0:x1 - x0]; u, v = (X - cx) / rx, (Y - cy) / ry; r = np.hypot(u, v); an = (np.arctan2(v, u) / (2 * np.pi) + 1) % 1
+        c = mix(np.array([34, 36, 92.]), np.array([52, 104, 214.]), st(-.7, .15, v)); c = mix(c, np.array([128, 214, 255.]), st(.05, .85, v)); rr = ray[(an * 90).astype(int) % 90]
+        c = mix(c, c * .62, st(.35, .75, rr) * st(.3, .5, r) * .55); c = mix(c, np.array([214, 246, 255.]), st(.6, .9, rr) * st(.38, .55, r) * st(-.1, .4, v) * .6)
+        c = mix(c, np.array([176, 150, 255.]), st(.2, 0, np.hypot(u + .45, v - .25)) * .5); c = mix(c, np.array([232, 252, 255.]), st(.34, .1, np.hypot(u * .8, (v - .66) * 1.7)) * .8)
+        c = mix(c, np.array([14, 14, 44.]), st(.47, .38, np.hypot(u, v * 1.02))); c = mix(c, np.array([70, 96, 190.]), st(.2, .05, np.hypot(u, (v - .12) * 1.3)) * .55); c = mix(c, np.array([18, 18, 52.]), st(.8, .93, r)); c = mix(c, c * .5, st(-.15, -.75, v)); o[:, x0:x1, :3] = c
+    return Image.fromarray(o.clip(0, 255).astype('u1'))
+def draw_spark(a):  # 큰 하이라이트 + 맞은편 작은 점
+    q = np.asarray(a).copy(); h, wd = q.shape[:2]; Y, X = np.mgrid[0:h, 0:wd]; o = np.zeros((h, wd)); 
+    for x0, x1 in ((0, wd // 2), (wd // 2, wd)):
+        c0 = .25 * wd + x0; o += (np.hypot((X - (c0 - .052 * wd)) / (.026 * wd), (Y - .36 * h) / (.075 * h)) < 1) * 1. + (np.hypot((X - (c0 + .042 * wd)) / (.012 * wd), (Y - .64 * h) / (.034 * h)) < 1) * .85
+    m = Image.fromarray((o.clip(0, 1) * 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2)); w = Image.new('RGBA', a.size, (255, 255, 255, 0)); w.putalpha(m); return w
+def makeup(a):  # 눈꼬리 붉은 화장, 볼, 입술
+    a = opaque(a).convert('RGB'); s = a.size[0]
+    def dab(pts, col, al, blur):
+        nonlocal a; m = Image.new('L', a.size); ImageDraw.Draw(m).polygon([(x * s, y * s) for x, y in pts], fill=int(255 * al)); a = Image.composite(Image.new('RGB', a.size, col), a, m.filter(ImageFilter.GaussianBlur(blur * s)))
+    for f in (lambda x: x, lambda x: 1 - x):
+        el = lambda cx, cy, rx, ry: [(f(cx + rx * math.cos(k / 16 * 2 * math.pi)), cy + ry * math.sin(k / 16 * 2 * math.pi)) for k in range(16)]
+        dab([(f(x), y) for x, y in ((.33, .508), (.26, .505), (.195, .472), (.222, .535), (.262, .575), (.30, .582))], (208, 40, 52), .85, .008); dab(el(.335, .507, .06, .014), (214, 92, 88), .34, .009); dab(el(.315, .672, .055, .026), (246, 132, 124), .26, .02)
+    dab([(.462, .757), (.485, .7475), (.5, .751), (.515, .7475), (.538, .757), (.52, .7685), (.5, .7725), (.48, .7685)], (206, 66, 76), .6, .0028); return a
 def bare(a):  # 쓰는 부분(목·손)만 남기고 나머지는 단색
     q = np.asarray(a).copy(); mask = np.zeros(q.shape[:2], bool); u = parts['skin']['U'][parts['skin']['I']] * q.shape[0]
     for t in u: lo, hi = np.floor(t.min(0)).astype(int) - 3, np.ceil(t.max(0)).astype(int) + 4; mask[max(lo[1], 0):hi[1], max(lo[0], 0):hi[0]] = True
     q[~mask] = [240, 200, 178, 255]; q[..., 3] = 255; return Image.fromarray(q)
-opaque = lambda a: Image.fromarray(np.dstack([np.asarray(a)[..., :3], np.full(a.size[::-1], 255, 'u1')]))
-tx('face', '_Face_00_SKIN', (1024, 1024), opaque); tx('mouth', 'FaceMouth', (256, 256), opaque); tx('white', 'EyeWhite', (256, 128), opaque); tx('iris', 'EyeIris', (1024, 512), iris)
-tx('line', 'FaceEyeline', (1024, 256)); tx('lash', 'FaceEyelash', (1024, 256)); tx('brow', 'FaceBrow', (512, 128)); tx('spark', 'EyeHighlight', (512, 256)); tx('body', 'Body_00_SKIN', (1024, 1024), bare); tx('hair', 'HAIR_01', (512, 1024), opaque); tx('cap', 'HairBack', (512, 512))
+tx('face', '_Face_00_SKIN', (1024, 1024), makeup); tx('mouth', 'FaceMouth', (256, 256), opaque); tx('white', 'EyeWhite', (256, 128), opaque); tx('iris', 'EyeIris', (1024, 512), draw_iris)
+tx('line', 'FaceEyeline', (1024, 256)); tx('lash', 'FaceEyelash', (1024, 256)); tx('brow', 'FaceBrow', (512, 128)); tx('spark', 'EyeHighlight', (512, 256), draw_spark); tx('body', 'Body_00_SKIN', (1024, 1024), bare); tx('hair', 'HAIR_01', (512, 1024), opaque); tx('cap', 'HairBack', (512, 512))
 print({k: (v['v'], v['i'] // 3) for k, v in meta['parts'].items()}, 'bones', len(names), 'bytes', len(buf))

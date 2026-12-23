@@ -1,6 +1,6 @@
 // 의상 재료: 자수 텍스처, 옷깃, 운견, 관
 import * as THREE from 'three';
-import { V, sin, cos, PI, max, min, abs, pow, lerp, rng, lathe, sweepGeo, merge, Sweep } from './util.js';
+import { V, sin, cos, PI, max, min, abs, pow, lerp, smooth, rng, lathe, sweepGeo, merge, Sweep } from './util.js';
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -22,17 +22,22 @@ export function damaskTex() { const [c, g] = canvas(256, 256); g.fillStyle = '#0
 
 /* ---------- 옷깃·장신구 ---------- */
 // 몸판 표면을 따라가는 띠. path = [[높이, 각도], ...], surf = body.js의 surfaceOf
-export function band(surf, path, w, t, off, n = 40) {
+export function band(surf, path, w, t, off, n = 40, tail = 0) {
   const cy = new THREE.CatmullRomCurve3(path.map(([y, a]) => V(y, a, 0))), pts = [], ref = []; for (let i = 0; i < n; i++) { const q = cy.getPoint(i / (n - 1)); pts.push(surf(q.x, q.y, off)); ref.push(V(sin(q.y), .12, cos(q.y)).normalize()); }
   for (let k = 0; k < 3; k++) for (let i = 1; i < n - 1; i++) pts[i].lerp(pts[i - 1].clone().add(pts[i + 1]).multiplyScalar(.5), .5); // 천은 굴곡 사이를 팽팽하게 건너간다
-  return new Sweep(n, 6).fill(pts, u => w * (u < .03 || u > .98 ? .7 : 1), () => t, i => ref[i]).geo;
+  return new Sweep(n, 6).fill(pts, u => w * (u < .03 || u > .98 ? .7 : 1) * (1 - tail * pow(max(0, (u - .72) / .28), 1.4)), () => t, i => ref[i]).geo;
 }
-export function mantle(col = 72, row = 9) { // 운견(雲肩): 어깨를 덮는 구름 모양 덧옷
-  const pos = [], uv = [], idx = [], edge = []; const at = (a, v) => { const s = abs(sin(a)), lobe = .8 + .2 * pow(abs(cos((a - PI) * 2.5)), .6), q = v * lobe, x = sin(a) * lerp(.055, .262, q), z = cos(a) * lerp(.056, .142, q); return V(x, .279 - lerp(.02 * q + .125 * pow(q, 1.35), .008 * q + .092 * pow(q, 5), pow(s, 1.5)), z - .004); };
+export function mantle(size = 1, lift = 0, col = 72, row = 9) { // 운견(雲肩): 어깨를 덮는 구름 모양 덧옷
+  const pos = [], uv = [], idx = [], edge = []; const at = (a, v) => { const s = abs(sin(a)), lobe = .8 + .2 * pow(abs(cos((a - PI) * (size < 1 ? 3.5 : 2.5))), .6), q = v * lobe * size, x = sin(a) * lerp(.055, .262, q), z = cos(a) * lerp(.056, .142, q); return V(x, .279 + lift * smooth(0, .25, v) - lerp(.02 * q + .125 * pow(q, 1.35), .008 * q + .092 * pow(q, 5), pow(s, 1.5)), z - .004); };
   for (let j = 0; j <= row; j++) for (let i = 0; i <= col; i++) { const a = lerp(.5, PI * 2 - .5, i / col), p = at(a, j / row); pos.push(p.x, p.y, p.z); uv.push(i / col, j / row); if (j === row) edge.push(p.clone()); if (j < row && i < col) { const k = j * (col + 1) + i, n = k + col + 1; idx.push(k, n, k + 1, k + 1, n, n + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const side = a => Array.from({ length: 6 }, (_, i) => at(a, i / 5)); const line = [...side(.5), ...edge.slice(1, -1), ...side(PI * 2 - .5).reverse()]; return [g, line];
 }
-export function crownGeo() { // 은은한 연꽃잎 관
-  const L = [lathe([[.026, 0], [.033, .004], [.033, .012], [.027, .016], [.027, .03]], 1, 20)]; for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2, h = i === 0 ? .066 : .044, d = V(sin(a), .1, cos(a)); L.push(sweepGeo([[sin(a) * .028, .01, cos(a) * .028], [sin(a) * .038, .028, cos(a) * .038], [sin(a) * .036, h * .8, cos(a) * .036], [sin(a) * .029, h, cos(a) * .029]], .0165, .0035, d, 10, 6, u => sin(PI * min(1, u * .86 + .14)) + .02)); } return merge(L);
+export function crownGeo() { // 불꽃처럼 솟은 연꽃잎 은관
+  const L = [lathe([[.026, 0], [.034, .003], [.031, .008], [.034, .013], [.027, .017], [.024, .03]], 1, 28)];
+  for (const [n, r, h0, w, off] of [[7, .028, .05, .0135, 0], [6, .02, .066, .011, .5]]) for (let i = 0; i < n; i++) {
+    const a = (i + off) / n * PI * 2, f = .5 + .5 * cos(a), h = h0 * (.72 + .42 * f), q = (k, y) => [sin(a) * k, y, cos(a) * k];
+    L.push(sweepGeo([q(r, .008), q(r + .009, h * .35), q(r + .007, h * .7), q(r - .002, h)], w, .0022, V(sin(a), .1, cos(a)), 14, 6, u => pow(sin(PI * min(1, u * .8 + .2)), .8) * (1 - u * .35) + .01));
+  }
+  return merge(L);
 }

@@ -115,6 +115,7 @@ class Chain {
     for (let it = 0; it < 3; it++) for (let i = 1; i < n; i++) {
       tmp.subVectors(p[i], p[i - 1]); const l = tmp.length() || 1e-5; p[i].copy(p[i - 1]).addScaledVector(tmp, seg / l);
       if (it === 2) for (const c of caps) pushOut(p[i], c, this.t);
+      if (o.side) { this.anchor.worldToLocal(tmp.copy(p[i])); if (tmp.x < o.side && tmp.z > -.03 && tmp.y > -.2) { tmp.x = o.side; this.anchor.localToWorld(p[i].copy(tmp)); } } // 얼굴 앞으로 넘어오지 않게
     }
   }
   draw(fwd) { const { p, fine, n } = this; // 점 사이를 곡선으로 채워 꺾임을 없앰
@@ -164,6 +165,19 @@ class Skirt { // 도포 자락: 앞이 트인 원통형 천
   }
 }
 
+// 겉자락 위에 덧댄 짧은 자락: 겉자락의 움직임을 그대로 따라 살짝 띄운다
+class Overlay {
+  constructor(scene, skirt, mat, rows = 5, sub = 3) {
+    this.k = skirt; this.sub = sub; const C = skirt.C, R = this.R = (rows - 1) * sub + 1, uv = [], idx = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { uv.push(c / (C - 1), r / (R - 1)); const k = r * C + c; if (r < R - 1 && c < C - 1) idx.push(k, k + C, k + 1, k + 1, k + C, k + C + 1); }
+    const g = this.geo = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(R * C * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); this.mesh = mesh(g, mat, scene); this.mesh.frustumCulled = false;
+  }
+  draw() {
+    const { k, R, sub } = this, C = k.C, P = k.geo.attributes.position.array, N = k.geo.attributes.normal.array, o = this.geo.attributes.position.array;
+    for (let r = 0; r < R; r++) { const i = min((r / sub) | 0, (R - 1) / sub - 1), t = r / sub - i, off = .009 + .01 * r / R; for (let c = 0; c < C; c++) { const a = (i * C + c) * 3, b = a + C * 3, q = (r * C + c) * 3; for (let e = 0; e < 3; e++) o[q + e] = lerp(P[a + e], P[b + e], t) + lerp(N[a + e], N[b + e], t) * off; } }
+    this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
+  }
+}
+
 export function swordMeshes(parent, bladeMat, gripMat, goldMat, outline = true) { // 날이 +Z
   const g = new THREE.BufferGeometry(), w = .021, t = .006, L = .98, z0 = .07;
   const P = [[w, 0, z0], [0, t, z0], [-w, 0, z0], [0, -t, z0], [w * .72, 0, L - .07], [0, t * .8, L - .07], [-w * .72, 0, L - .07], [0, -t * .8, L - .07], [0, 0, L]], F = [];
@@ -183,14 +197,14 @@ class Limb {
     this.curve.points = pts; const { n, seg } = this, P = this.sw.pos; let k = 0;
     for (let i = 0; i < n; i++) {
       const u = i / (n - 1); this.curve.getPoint(u, LC); this.curve.getPoint(min(1, u + .02), LT); this.curve.getPoint(max(0, u - .02), LS); LT.sub(LS).normalize();
-      const along = this.g.dot(LT); LH.copy(this.g).addScaledVector(LT, -along); const pm = LH.length(); LH.addScaledVector(back, .45); LH.addScaledVector(LT, -LH.dot(LT)).normalize(); LS.crossVectors(LH, LT);
+      const along = this.g.dot(LT); LH.copy(this.g).addScaledVector(LT, -along); const pm = LH.length(); LH.addScaledVector(back, .45); LH.addScaledVector(LT, -LH.dot(LT)).normalize(); if (i) LH.lerp(LP, .7).addScaledVector(LT, -LH.dot(LT)).normalize(); LP.copy(LH); LS.crossVectors(LH, LT);
       const r = rad(u), h = hang(u) * lerp(.62, 1, clamp(pm)), w = r * (1 - .22 * clamp(h * 4)) ;
       for (let j = 0; j <= seg; j++) { const a = j / seg * PI * 2, c = cos(a), q = sin(a), f = 1 + ripple * smooth(.55, 1, u) * cos(a * 7 + u * 5); const x = c * w * f, y = q > 0 ? pow(q, .8) * (r + h) * f : q * r; P[k++] = LC.x + LS.x * x + LH.x * y; P[k++] = LC.y + LS.y * x + LH.y * y; P[k++] = LC.z + LS.z * x + LH.z * y; }
     }
     this.sw.geo.attributes.position.needsUpdate = true; smoothNormals(this.sw.geo, seg + 1);
   }
 }
-const LC = V(), LT = V(), LS = V(), LH = V(), LB = V();
+const tint = new THREE.Color(), LP = V(), LC = V(), LT = V(), LS = V(), LH = V(), LB = V();
 const table = t => u => { let i = 0; while (i < t.length - 2 && u > t[i + 1][0]) i++; return lerp(t[i][1], t[i + 1][1], smooth(0, 1, (u - t[i][0]) / (t[i + 1][0] - t[i][0]))); };
 const ARM_R = table([[0, .035], [.2, .055], [.4, .053], [.6, .05], [.8, .052], [1, .058]]), ARM_H = u => pow(smooth(.5, 1, u), 1.25) * .23;
 
@@ -203,13 +217,18 @@ export class Hero {
     const hem = `uniform vec3 hA,hB,tr;uniform float hP;uniform sampler2D tE,tD;`;
     const hemF = lo => `{float f=fb(vec2(vU.x*13.,vU.y*5.-uTime*.55));float e=smoothstep(${lo},1.05,vU.y+f*.24-.1);vec3 hc=mix(hB,hA,smoothstep(.72,1.,vU.y+f*.2-.1));outgoingLight+=hc*e*(.75+1.7*hP);}`;
     const dam = (a, b) => `diffuseColor.rgb*=1.+texture2D(tD,vU*vec2(${a}.,${b}.)).r*.34;`, edge = e => `{float b=max(${e},0.);diffuseColor.rgb=mix(diffuseColor.rgb,tr,b);}`;
+    const fold = (e, k) => `{float q=${e};diffuseColor.rgb*=1.-${k}*1.5*smoothstep(.47,.54,q)+.22*smoothstep(.36,.27,q);}`; // 붓으로 그린 듯 경계가 또렷한 주름
     const dy = { side: THREE.DoubleSide, uniforms: hemU, fPars: hem }, M = this.M = {
-      robe: toon(0x222, { rim: .24, shade: '.03,.05,.2', uniforms: { ...hemU, inC: { value: this.inC = new THREE.Color() } }, vPars: 'varying vec3 vR;', vBegin: 'vR=position;', fPars: hem + 'varying vec3 vR;uniform vec3 inC;', fColor: `{float y=vR.y-${(AT.neck.y - .15).toFixed(3)};if(y>.142)discard;if(vR.z>0.&&abs(vR.x)<y*.5)diffuseColor.rgb=inC*vec3(.42,.5,.82);else ${dam(5, 5)}}` }), inner: toon(0xfff, { rim: .15, shade: '.02,.04,.14' }), trim: toon(0xfff, { rim: .4, metal: 1 }), sash: toon(0xfff, { rim: .3, uniforms: hemU, fPars: hem, fColor: dam(8, 1) }),
-      cloth: toon(0x222, { rim: .22, shade: '.03,.05,.2', ...dy, fColor: dam(9, 4) + edge(`max(texture2D(tE,vec2(vU.x,1.-vU.y)).r*.85,max(step(.972,vU.y)*step(vU.y,.985),step(abs(abs(vU.x-.5)-.488),.0028)+step(abs(abs(vU.x-.5)-.478),.0012)))`), fOut: `${hemF('.76')}{float m=texture2D(tE,vec2(vU.x,1.-vU.y)).r;outgoingLight+=mix(tr,hA,.5)*m*smoothstep(.55,.95,vU.y)*(.25+.6*hP);}` }),
-      under: toon(0x222, { rim: .15, shade: '.03,.05,.16', ...dy, fColor: 'if(abs(vU.x-.5)<mix(.42,.38,vU.y))discard;' + dam(8, 3) + edge('step(.93,vU.y)*step(vU.y,.96)') }),
+      robe: toon(0x222, { rim: .24, shade: '.03,.05,.2', uniforms: { ...hemU, inC: { value: this.inC = new THREE.Color() } }, vPars: 'varying vec3 vR;', vBegin: 'vR=position;', fPars: hem + 'varying vec3 vR;uniform vec3 inC;', fColor: `{float y=vR.y-${(AT.neck.y - .15).toFixed(3)};if(y>.142)discard;if(vR.z>0.&&abs(vR.x)<y*.5)diffuseColor.rgb=inC*vec3(.42,.5,.82);else ${dam(5, 5)}
+        float a=atan(vR.x,vR.z-.02),w=smoothstep(.2,.0,vR.y-${(AT.hips.y + .14).toFixed(3)});${fold("vn(vec2(a*9.,vR.y*7.))*.55*w+.32*w+.1*vn(vec2(a*20.,vR.y*9.))", '.3')}
+        ${fold("vn(vec2(vR.x*26.+vR.y*30.*sign(vR.x),vR.y*9.))*smoothstep(.05,.12,abs(vR.x))*.82", '.2')}}` }), inner: toon(0xfff, { rim: .15, shade: '.02,.04,.14' }), trim: toon(0xfff, { rim: .4, metal: 1 }), sash: toon(0xfff, { rim: .3, uniforms: hemU, fPars: hem, fColor: 'diffuseColor.rgb=mix(diffuseColor.rgb,tr,texture2D(tD,vec2(vU.y*9.,vU.x*2.)).r*.5);' }),
+      cloth: toon(0x222, { rim: .22, shade: '.03,.05,.2', ...dy, fColor: dam(9, 4) + fold("(.5-.5*cos(vU.x*56.55))*.34+vn(vec2(vU.x*52.,vU.y*2.4+3.))*.52*(1.-vU.y*.35)", '.3') + edge(`max(texture2D(tE,vec2(vU.x,1.-vU.y)).r*.85,max(step(.972,vU.y)*step(vU.y,.985),step(abs(abs(vU.x-.5)-.488),.0028)+step(abs(abs(vU.x-.5)-.478),.0012)))`), fOut: `${hemF('.76')}{float m=texture2D(tE,vec2(vU.x,1.-vU.y)).r;outgoingLight+=mix(tr,hA,.5)*m*smoothstep(.55,.95,vU.y)*(.25+.6*hP);}` }),
+      under: toon(0x222, { rim: .15, shade: '.03,.05,.16', ...dy, fColor: 'if(abs(vU.x-.5)<mix(.42,.38,vU.y))discard;' + dam(8, 3) + fold('vn(vec2(vU.x*44.,vU.y*2.))*.85', '.24') + edge('step(.93,vU.y)*step(vU.y,.96)') }),
       collar: toon(0x222, { rim: .2, uniforms: hemU, fPars: hem, fColor: 'diffuseColor.rgb*=1.+texture2D(tD,vU*vec2(1.,7.)).r*.9;' }),
-      sleeve: toon(0x222, { rim: .22, shade: '.03,.05,.2', ...dy, fColor: dam(4, 6) + edge('max(step(.93,vU.y)*step(vU.y,.94),max(step(.985,vU.y),step(.94,vU.y)*step(vU.y,.985)*texture2D(tD,vU*vec2(5.,16.)).r))'), fOut: hemF('.84') }),
-      mantle: toon(0x222, { rim: .3, ...dy, fColor: dam(10, 1) + edge('max(step(.80,vU.y)*step(vU.y,.83),step(vU.y,.06))') }),
+      sleeve: toon(0x222, { rim: .22, shade: '.03,.05,.2', ...dy, fColor: dam(4, 6) + fold("vn(vec2(sin(vU.x*6.2832)*2.2+vU.y*7.,vU.y*11.+cos(vU.x*6.2832)*1.6))*(.72+.3*exp(-pow((vU.y-.55)*7.,2.)))", '.26') + edge('max(step(.93,vU.y)*step(vU.y,.94),max(step(.985,vU.y),step(.94,vU.y)*step(vU.y,.985)*texture2D(tD,vU*vec2(5.,16.)).r))'), fOut: hemF('.84') }),
+      mantle: toon(0x222, { rim: .3, ...dy, fColor: edge('max(max(step(.86,vU.y)*step(vU.y,.89),step(vU.y,.06)),texture2D(tD,vU*vec2(7.,1.1)+.1).r*step(.12,vU.y)*step(vU.y,.82)*.75)') }),
+      panel: toon(0x222, { rim: .28, shade: '.03,.05,.16', ...dy, fColor: `float hm=.8+.17*pow(abs(cos(vU.x*21.99)),.7);if(vU.y>hm||abs(vU.x-.5)>.455)discard;` + dam(9, 2) + fold("(.5-.5*cos(vU.x*56.55))*.34+vn(vec2(vU.x*52.,vU.y))*.45", '.3') + edge('max(max(step(hm-.055,vU.y),step(hm-.12,vU.y)*step(vU.y,hm-.095)),max(step(.449,abs(vU.x-.5)),texture2D(tD,vU*vec2(10.,1.5)).r*step(.3,vU.y)*step(vU.y,hm-.16)*.8))') }),
+      braid: toon(0x323b64, { rim: .2, shade: '.05,.07,.25', uniforms: hemU, fPars: hem, fColor: '{float s=abs(sin(vU.y*47.+(vU.x-.5)*3.));diffuseColor.rgb*=.45+.9*s;float b=step(.80,vU.y)*step(vU.y,.86);diffuseColor.rgb=mix(mix(diffuseColor.rgb,hB*.45,smoothstep(.5,1.,vU.y)*.7),vec3(.5,.56,.72),b);}' }),
       ribbon: toon(0xfff, { rim: .25, uniforms: hemU, fPars: hem, fColor: edge('step(abs(abs(vU.x*2.-floor(vU.x*2.)-.5)-.40),.03)'), fOut: hemF('.5') }),
       boot: toon(0x1b1a26, { rim: .35, gloss: .5 }), legs: toon(0x2a2b3d, { rim: .18, shade: '.02,.03,.1', uniforms: hemU, fPars: hem, fColor: '{float y=vU.y;vec3 bc=vec3(.012,.011,.021);if(y<.86)diffuseColor.rgb=bc;float t=step(.835,y)*step(y,.86)+step(.795,y)*step(y,.805)+step(.4,y)*step(y,.41);diffuseColor.rgb=mix(diffuseColor.rgb,tr*.8,t);}' }), gold: toon(0xd8ab58, { rim: .3, metal: 1 }), silver: toon(0x8794b4, { rim: .4, metal: 1 }), jade: toon(0x59d3a6, { rim: .8, emissive: 0x1f8f6c, ei: .45, gloss: 1.5 }), scab: toon(0x151a33, { rim: .6, gloss: .8 }), grip: toon(0x2b2233, { rim: .3 }),
       blade: new THREE.MeshStandardMaterial({ metalness: .55, roughness: .22, emissiveIntensity: .35 }),
@@ -227,9 +246,12 @@ export class Hero {
     ch.push(new Chain(scene, J.hips, [-.09, .055, .1], 8, .3, .004, .004, M.trim, { dir: [-.1, -1, .2], stiff: .3, wf: u => u < .5 ? .5 : u < .6 ? 3 : 2.6 + sin(u * 30) * .3 }));
     ch.push(this.tassel = new Chain(scene, this.hilt, [0, 0, -.15], 9, .26, .005, .005, M.sash, { stiff: .05, wf: u => u < .35 ? .4 : u < .45 ? 1.9 : 1.5 + u }));
     this.skirts = [new Skirt(scene, J.hips, M.cloth), new Skirt(scene, J.hips, M.under, { gap: 0, C: 41, R: 9, r0: .118, r1: .29, len: .66, pleat: 8, fold: .01, hold: .11 })];
+    this.panel = new Overlay(scene, this.skirts[0], M.panel);
+    ch.push(new Chain(scene, H, [.088, .045, .045], 11, .4, .0105, .0095, M.braid, { side: .078, dir: [.12, -1, .12], stiff: .4, g: 11, air: .5, wf: u => (u < .8 ? .72 + .28 * abs(sin(u * 47)) : u < .86 ? .95 : 1.25 * (1 - pow((u - .86) / .14, 1.6)) + .05) })); // 옆머리에 땋은 가닥
+    for (const s of [-1, 1]) for (const k of [0, 1]) ch.push(new Chain(scene, H, [s * (.088 - k * .02), .205, -.078], 5, .075 + k * .035, .0042, .0042, M.silver, { dir: [0, -1, 0], stiff: .05, g: 12, air: .5, wf: u => u < .72 ? .3 + .35 * abs(sin(u * 26)) : 1.5 * sin(PI * min(1, (u - .72) / .28)) + .1 })); // 비녀 끝에 달린 떨잠
     this.caps = { torso: { a: V(), b: V(), r: .13 }, legs: [0, 1, 2, 3].map(() => ({ a: V(), b: V(), r: .085 })) };
     this.hairCaps = [{ a: V(), b: V(), r: .115 }, { a: V(), b: V(), r: .05 }]; this.sway = { x: 0, z: 0, vx: 0, vz: 0, f: 0, s: 0, y: 0 }; this.idleT = 0; this.stride = 0;
-    this.acc = 0; this.t = 0; this.blink = 2; this.fwd = V(); this.dyn.push(...ch.map(c => c.mesh), ...this.skirts.map(k => k.mesh));
+    this.acc = 0; this.t = 0; this.blink = 2; this.fwd = V(); this.dyn.push(...ch.map(c => c.mesh), ...this.skirts.map(k => k.mesh), this.panel.mesh);
   }
   arms(g) { swordMeshes(g, this.M.blade, this.M.grip, this.M.gold); }
   body() {
@@ -239,13 +261,16 @@ export class Hero {
     const wear = (geo, m) => B.add(B.attach(geo, robe), m);
     // 허리띠: 넓은 비단띠 + 금선, 몸판을 따라 감긴다
     const ring = (y, w, t, off) => band(at, Array.from({ length: 25 }, (_, i) => [y, PI + i / 24 * PI * 2]), w, t, off, 64);
-    wear(ring(W, .043, .007, .016), M.sash); for (const s of [-1, 1]) wear(ring(W + s * .041, .0045, .0045, .023), M.gold);
+    wear(ring(W, .043, .007, .016), M.sash); for (const h of [0, PI]) wear(band(at, Array.from({ length: 121 }, (_, i) => [W + .004 + sin(i / 120 * PI * 2 * 22 + h) * .0062, PI + i / 120 * PI * 2]), .0046, .0046, .026 + (h ? .002 : 0), 240), M.trim); // 꼬임 끈 for (const s of [-1, 1]) wear(ring(W + s * .041, .0045, .0045, .023), M.gold);
     const P = at(W, 0, .025), buckle = new THREE.Group(); buckle.position.set(P.x, P.y - AT.spine.y, P.z - AT.spine.z); J.spine.add(buckle); mesh(new THREE.CylinderGeometry(.026, .029, .01, 24).rotateX(PI / 2), M.gold, buckle); mesh(new THREE.SphereGeometry(.016, 16, 10).scale(1, 1, .5), M.jade, buckle, [0, 0, .006]); mesh(new THREE.TorusGeometry(.016, .0065, 10, 20), M.jade, J.hips, [-.085, .045, .128]);
     // 옷깃: 안쪽 흰 깃 → 겉깃 → 금선, 왼쪽이 위로 여며짐
-    const col = (s, m, w, t, off, dy, da, cut = 9) => wear(band(at, [[.018, PI], [.014, 2.3], [-.002, 1.5], [-.035, .8], [-.09, .42], [-.15, .1], [-.21, -.22], [-.265, -.55], [-.3, -.85]].slice(0, min(cut, 8)).map(([y, a]) => [N + y + dy, (a + da) * s]), w, t, off), m);
+    const col = (s, m, w, t, off, dy, da, cut = 9) => wear(band(at, [[.018, PI], [.014, 2.3], [-.002, 1.5], [-.035, .8], [-.09, .42], [-.15, .1], [-.21, -.22], [-.265, -.55], [-.3, -.85]].slice(0, min(cut, 8)).map(([y, a]) => [N + y + dy, (a + da) * s]), w, t, off, 40, cut < 8 ? .95 : 0), m);
     [-1, 1].forEach((s, i) => { const o = i * .005; col(s, M.inner, .015, .003, .006 + o, .012, -.1, 6 + i); col(s, M.collar, .024, .0035, .009 + o, -.011, .06); col(s, M.trim, .0026, .003, .013 + o, .008, .0); col(s, M.trim, .0026, .003, .013 + o, -.031, .15); });
     // 운견
+    M.mantle2 = M.mantle.clone(); M.mantle2.onBeforeCompile = M.mantle.onBeforeCompile; M.mantle2.customProgramCacheKey = M.mantle.customProgramCacheKey; M.mantle2.userData = {}; M.mantle2.color = M.mantle.color.clone();
     const [mg, ml] = mantle(); this.mantleG = new THREE.Group(); this.mantleG.position.set(0, N - AT.chest.y - .256, AT.neck.z - AT.chest.z + .012); this.mantleG.scale.set(.9, 1, 1.06); J.chest.add(this.mantleG); mesh(mg, M.mantle, this.mantleG); const c = V(0, .2, 0); mesh(new Sweep(ml.length, 6).fill(ml, () => .0042, () => .0042, i => LB.subVectors(ml[i], c).normalize()).geo, M.trim, this.mantleG);
+    const [ug, ul] = mantle(.62, .011); mesh(ug, M.mantle2, this.mantleG); mesh(new Sweep(ul.length, 6).fill(ul, () => .0034, () => .0034, i => LB.subVectors(ul[i], c).normalize()).geo, M.trim, this.mantleG); // 윗단
+    for (const [k, dip] of [[4, .014]]) { const e = ul[k], pts = Array.from({ length: 13 }, (_, i) => { const t = i / 6 - 1; return V(e.x * t, e.y + .002 - dip * (1 - t * t), e.z + .004 + .012 * (1 - t * t)); }); mesh(new Sweep(13, 6).fill(pts, u => .0022 + .0014 * abs(sin(u * 37)), () => .0026, V(0, 0, 1)).geo, M.silver, this.mantleG); { const g = new THREE.Group(); g.position.copy(pts[6]); g.position.z += .004; this.mantleG.add(g); mesh(new THREE.CylinderGeometry(.0135, .0155, .006, 20).rotateX(PI / 2), M.gold, g); mesh(new THREE.SphereGeometry(.0095, 14, 10).scale(1, 1, .6), M.jade, g, [0, 0, .003]); } } // 여밈 사슬과 옥 단추
     this.plates = []; this.arm = {};
     for (const [s, x] of [['R', -1], ['L', 1]]) {
       this.arm[s] = dyn(M.sleeve, 30, 30);
@@ -258,11 +283,11 @@ export class Hero {
     this.dyn.push(...B.meshes);
   }
   head() { // 반묶음 머리 장식: 연꽃 관과 비녀
-    const { M } = this, H = new THREE.Group(); H.position.set(0, .18, -.078); H.rotation.x = -.7; this.J.head.add(H); mesh(crownGeo(), M.silver, H).scale.setScalar(.95);
+    const { M } = this, H = new THREE.Group(); H.position.set(0, .186, -.07); H.rotation.x = -.42; this.J.head.add(H); mesh(crownGeo(), M.silver, H).scale.setScalar(1.05);
     const pin = lathe([[.0012, -.1], [.0042, -.09], [.0042, .08], [.009, .088], [.0035, .098], [.007, .108], [.001, .122]], 1, 10); pin.rotateZ(PI / 2); mesh(pin, M.gold, H, [0, .02, 0]); mesh(new THREE.SphereGeometry(.0085, 12, 8), M.jade, H, [0, .046, .02]);
   }
   setGear(w, a) {
-    const M = this.M; for (const k of ['robe', 'cloth', 'sleeve']) M[k].color.set(a.robe); M.under.color.set(a.under); M.mantle.color.set(a.mantle); M.collar.color.set(a.mantle); M.inner.color.set(a.inner); M.trim.color.set(a.trim); M.sash.color.set(a.sash); M.ribbon.color.set(a.sash);
+    const M = this.M; for (const k of ['robe', 'cloth', 'sleeve']) M[k].color.set(a.robe); M.under.color.set(a.under); M.mantle.color.set(a.mantle); M.mantle2.color.set(a.sash); M.panel.color.set(a.mantle).lerp(tint.set(a.robe), .25); this.bodyR.hairU.tip.value.set(a.hem2).lerp(tint.set(a.hem), .35).multiplyScalar(1.1); M.collar.color.set(a.mantle); M.inner.color.set(a.inner); M.trim.color.set(a.trim); M.sash.color.set(a.sash); M.ribbon.color.set(a.sash);
     M.legs.color.set(a.pants); this.inC.set(a.inner); this.hemU.tr.value.set(a.trim); this.hemU.hA.value.set(a.hem); this.hemU.hB.value.set(a.hem2); this.plates.forEach(p => p.visible = a.plate); this.mantleG.visible = !a.plate;
     M.blade.color.set(w.blade); M.blade.emissive.set(w.mid);
   }
@@ -278,6 +303,7 @@ export class Hero {
     for (const [s, x] of [['R', -1], ['L', 1]]) {
       const A = this.arm[s], sh = J['sh' + s], el = J['el' + s], wr = J['wr' + s], p = A.pts ||= Array.from({ length: 6 }, () => V());
       J['cl' + s].localToWorld(p[0].set(x * .045, .012, 0)); sh.localToWorld(p[1].set(0, .004, 0)); sh.localToWorld(p[2].set(0, -.11, 0)); el.localToWorld(p[3].set(0, 0, 0)); el.localToWorld(p[4].set(0, -.105, 0)); wr.localToWorld(p[5].set(0, .004, 0));
+      { const b = clamp((.75 - LB.subVectors(p[3], p[2]).normalize().dot(LC.subVectors(p[4], p[3]).normalize())) * 1.1, 0, .75); if (b > 0) { LB.addVectors(p[2], p[4]).multiplyScalar(.5); p[3].lerp(LB, b * .5); } } // 많이 굽힌 팔꿈치는 둥글게
       if (A.last && dt > 0) { LB.subVectors(p[5], A.last).multiplyScalar(-.16 / dt); if (LB.length() > 1.7) LB.setLength(1.7); LB.y -= 1; A.g.lerp(LB, 1 - Math.exp(-9 * dt)); } (A.last ||= V()).copy(p[5]); // 소매는 손목 움직임보다 늦게 따라온다
       A.fill(p, ARM_R, ARM_H, LB.set(0, 0, -1).transformDirection(el.matrixWorld), .045);
     }
@@ -317,7 +343,7 @@ export class Hero {
     const [c0, c1] = this.hairCaps; J.spine.getWorldPosition(c0.a); J.upper.getWorldPosition(c0.b); c1.a.copy(c0.b); J.neck.getWorldPosition(c1.b);
     this.acc = min(this.acc + dt, .05); const h = 1 / 60, wind = { x: 2.6, z: 1.4 };
     while (this.acc >= h) { this.acc -= h; for (const k of this.skirts) k.step(h, this.t, legs, wind, s.floor); for (const c of this.chains) c.step(h, this.t, [torso], wind); this.bodyR.stepHair(h, this.t, this.hairCaps, pushOut); }
-    this.skinCloth(dt); this.express(dt, s); for (const k of this.skirts) k.draw(); for (const c of this.chains) c.draw(this.fwd);
+    this.skinCloth(dt); this.express(dt, s); for (const k of this.skirts) k.draw(); this.panel.draw(); for (const c of this.chains) c.draw(this.fwd);
   }
   bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .15)); this.sword.localToWorld(b.set(0, 0, .98)); }
 }
