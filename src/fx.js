@@ -22,7 +22,7 @@ export class FX {
     const T = this.T = 26; this.th = []; const tg = this.tg = new THREE.BufferGeometry(); this.tp = new Float32Array(T * 6); const uv = new Float32Array(T * 4), idx = [];
     for (let i = 0; i < T; i++) { uv.set([i / (T - 1), 0, i / (T - 1), 1], i * 4); if (i < T - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     tg.setAttribute('position', new THREE.BufferAttribute(this.tp, 3)); tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); tg.setIndex(idx);
-    this.tm = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){float a=pow(1.-u.x,1.6)*smoothstep(0.,.7,u.y)*t;vec3 c=mix(C,B,u.y)+A*smoothstep(.86,1.,u.y)*(1.-u.x);gl_FragColor=vec4(c*a*1.3,a);}` });
+    this.tm = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){float a=pow(clamp(1.-u.x,0.,1.),1.6)*smoothstep(0.,.7,u.y)*t;vec3 c=mix(C,B,u.y)+A*smoothstep(.86,1.,u.y)*(1.-u.x);gl_FragColor=vec4(c*a*1.3,a);}` });
     const tr = new THREE.Mesh(tg, this.tm); tr.frustumCulled = false; scene.add(tr);
     this.light = new THREE.PointLight(0xffffff, 0, 9, 1.6); scene.add(this.light); this.lp = 0;
     this.sM = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}
@@ -32,9 +32,9 @@ export class FX {
       float r=smoothstep(1.-.95*pow(w,.6),1.,u.y);float out1=1.-smoothstep(.9,1.,u.y+(m-.5)*.16);
       float er=smoothstep(t*1.25-.35,t*1.25+.1,n*.75+r*.55);float a=r*out1*fr*tl*er*(1.-smoothstep(.72,1.,t));
       vec3 c=mix(C,B,smoothstep(.15,.7,r*(.55+n)));c=c*(.9+m*1.2)+A*(smoothstep(.86,.98,r)*(1.-t)*.8+pow(m,4.)*2.*r);gl_FragColor=vec4(c*a*1.5,a);}` });
-    this.rM = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){vec2 p=(u-.5)*2.;float d=length(p),an=atan(p.y,p.x);float R=1.-pow(1.-t,3.);float n=fb(vec2(an*3.,d*4.-t*3.+sd));
+    this.rM = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){vec2 p=(u-.5)*2.;float d=length(p),an=atan(p.y,p.x);float R=max(1.-pow(1.-clamp(t,0.,1.),3.),.01);float n=fb(vec2(an*3.,d*4.-t*3.+sd));
       float a=smoothstep(R*.55,R*.94,d+n*.1)*(1.-smoothstep(R*.94,R,d))*(1.-t);a+=(1.-smoothstep(0.,R,d))*.18*(1.-t)*n;gl_FragColor=vec4((mix(C,B,n)+A*a*.35)*a*1.5,a);}` });
-    this.bM = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){float v=abs(u.y-.5)*2.;float w=sin(u.x*3.14159)*(1.-t);float a=(1.-smoothstep(w*.35,w,v+fb(vec2(u.x*12.-t*9.,u.y*4.+sd))*.35));gl_FragColor=vec4((mix(C,B,1.-v)+A*(1.-smoothstep(0.,.3*w+.001,v))*2.)*a*1.4,a);}` });
+    this.bM = new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){float v=abs(u.y-.5)*2.;float w=max(sin(clamp(u.x,0.,1.)*3.14159)*(1.-t),.002);float a=(1.-smoothstep(w*.35,w,v+fb(vec2(u.x*12.-t*9.,u.y*4.+sd))*.35));gl_FragColor=vec4((mix(C,B,1.-v)+A*(1.-smoothstep(0.,.3*w+.001,v))*2.)*a*1.4,a);}` });
     /* 만검귀종의 영검 */
     const sg = new THREE.BufferGeometry(), S = []; const q = [[.05, 0, 0], [0, .015, 0], [-.05, 0, 0], [0, -.015, 0]]; for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; S.push(...a, 0, 0, 1.25, ...b, ...a, ...b, 0, 0, -.12); } for (const s of [-1, 1]) S.push(s * .15, 0, .04, 0, 0, -.03, 0, 0, .05); S.push(.02, 0, -.05, -.02, 0, -.05, 0, 0, -.36);
     sg.setAttribute('position', new THREE.Float32BufferAttribute(S, 3)); sg.computeVertexNormals();

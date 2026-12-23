@@ -87,7 +87,7 @@ export function buildWorld(scene) {
   const terrain = new THREE.Mesh(tg, patch(new THREE.MeshLambertMaterial(), { uniforms: mapU, fPars: `uniform sampler2D uMap;${GROUND}`,
     fColor: `{vec4 b=texture2D(uMap,vWp.xz/${SIZE}.+.5);vec3 c=groundCol(vWp.xz,b.b);
       float e=.025,h0=vn(vWp.xz*5.)*.6+vn(vWp.xz*17.)*.5+vn(vWp.xz*41.)*.3,h1=vn((vWp.xz+vec2(e,e))*5.)*.6+vn((vWp.xz+vec2(e,e))*17.)*.5+vn((vWp.xz+vec2(e,e))*41.)*.3;c*=1.+(h1-h0)*.9; // 잔돌 요철
-      vec2 q=vWp.xz*3.2,iq=floor(q);float rr=h21(iq);vec2 f=fract(q)-.5+vec2(rr-.5,h21(iq+9.)-.5)*.5;float lf=smoothstep(.2,.14,abs(f.x+f.y*(rr*2.-1.))+abs(f.y)*.7)*step(.62,rr); // 낙엽
+      vec2 q=vWp.xz*3.2,iq=floor(q);float rr=h21(iq);vec2 f=fract(q)-.5+vec2(rr-.5,h21(iq+9.)-.5)*.5;float lf=(1.-smoothstep(.14,.2,abs(f.x+f.y*(rr*2.-1.))+abs(f.y)*.7))*step(.62,rr); // 낙엽
       c=mix(c,mix(vec3(.5,.13,.03),vec3(.55,.33,.06),h21(iq+3.)),lf*.8);diffuseColor.rgb=c*1.25;}` }));
   terrain.receiveShadow = true; scene.add(terrain);
 

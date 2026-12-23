@@ -21,14 +21,17 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 90
 
 /* ---------- 후처리: 블룸 + 빛내림 + 색보정 ---------- */
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, cam));
+// NaN/무한대 픽셀 하나가 블룸을 거치면 화면 전체가 하얗게(또는 검게) 변한다. 번지기 전에 여기서 걸러 낸다.
+const CLEAN = `float ok(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u?0.:clamp(x,0.,24.);}vec3 ok(vec3 c){return vec3(ok(c.r),ok(c.g),ok(c.b));}`;
+comp.addPass(new ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse;${CLEAN}void main(){gl_FragColor=vec4(ok(texture2D(tDiffuse,u).rgb),1.);}` })));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .65, .95); comp.addPass(bloom);
 const grade = new ShaderPass(new THREE.ShaderMaterial({ uniforms: { tDiffuse: { value: null }, sun: { value: new THREE.Vector3() }, t: uTime, hit: { value: 0 }, asp: { value: 1 }, dim: { value: 0 } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
   fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse;uniform vec3 sun;uniform float t,hit,asp,dim;
   vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
   void main(){vec2 c=u-.5;vec3 k;float ca=hit*.006;k.r=texture2D(tDiffuse,u+c*ca).r;k.g=texture2D(tDiffuse,u).g;k.b=texture2D(tDiffuse,u-c*ca).b;k=min(k,vec3(20.));
   if(sun.z>0.){vec2 d=(sun.xy-u)*.035;float j=fract(sin(dot(u,vec2(12.99,78.23)))*43758.5);vec3 s=vec3(0.);float w=1.;vec2 p=u+d*j;for(int i=0;i<24;i++){vec3 q=texture2D(tDiffuse,p).rgb;float l=dot(q,vec3(.3,.5,.2));s+=min(q,vec3(1.6))*smoothstep(.5,1.1,l)*w;w*=.955;p+=d;}
-    k+=s*vec3(1.,.74,.52)*.03*sun.z;}
-  k*=1.-dim;k=aces(k*1.02);float l=dot(k,vec3(.3,.59,.11));k=mix(vec3(l),k,1.13);k=mix(k*vec3(.96,.97,1.07),k*vec3(1.05,1.,.95),l);k=pow(k,vec3(.95));
+    k+=s*vec3(1.,.74,.52)*.02*sun.z;}
+  k*=1.-dim;k=aces(k*1.02);float l=dot(k,vec3(.3,.59,.11));k=mix(vec3(l),k,1.13);k=mix(k*vec3(.96,.97,1.07),k*vec3(1.05,1.,.95),l);k=pow(max(k,vec3(0.)),vec3(.95));
   float v=dot(c*vec2(min(asp,1.8)*.62,1.),c*vec2(min(asp,1.8)*.62,1.));k*=1.-v*.85;k=mix(k*12.92,1.055*pow(max(k,vec3(.0031)),vec3(1./2.4))-.055,step(vec3(.0031308),k));
   k+=(fract(sin(dot(u+t*.01,vec2(12.9,78.2)))*43758.5)-.5)/200.;gl_FragColor=vec4(k,1.);}` })); comp.addPass(grade);
 let pr = min(devicePixelRatio, touch ? 1.25 : 1.5), VW = 1, VH = 1;
@@ -53,7 +56,7 @@ G.warn = e => { sfx('warn'); fx.burst(e.pos.clone().setY(e.pos.y + 2.3), 10, 1.4
 const K = {}, mv = { x: 0, y: 0 }; let locked = false, drag = null; const camD = { x: 0, y: 0 };
 const press = a => { if (!G.started) return; if (a === 'gear') return setPanel(!G.panel); if (G.panel || hero.dead) return; ({ atk: () => hero.buf = .28, dash, jump, e: skillE, q: skillQ, lock: toggleLock })[a]?.(); };
 const KEY = { ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyE: 'e', KeyQ: 'q', Tab: 'lock', KeyC: 'gear', KeyJ: 'atk' };
-addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
+addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
 addEventListener('keyup', e => K[e.code] = 0); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
 const cv = $('c'), lockPtr = () => { if (!touch) try { cv.requestPointerLock()?.catch?.(() => 0); } catch { } };
 document.addEventListener('pointerlockchange', () => locked = document.pointerLockElement === cv);
@@ -73,6 +76,8 @@ for (const [id, a, k] of [['bAtk', 'atk'], ['bDash', 'dash', 'tdash'], ['bJump',
 $('bGear').onclick = () => press('gear'); // pointerdown으로 열면 뒤이은 click이 장비 항목을 눌러 버림
 $('close').onclick = () => setPanel(false);
 function setPanel(v) { if (hero.dead) return; G.panel = v; $('panel').hidden = !v; $('hud').classList.toggle('off', v); if (v) { G.prevStats = null; ui.drawPanel(); document.exitPointerLock?.(); hero.clip = null; G.lock = null; } else lockPtr(); }
+function setGlow(v) { bloom.enabled = v; $('glow').textContent = '빛 번짐 효과: ' + (v ? '켬' : '끔'); if (G.started) ui.toast('빛 번짐 효과 ' + (v ? '켬' : '끔'), 1); try { localStorage.setItem('ug.glow', v ? 1 : 0); } catch { } }
+$('glow').onclick = () => setGlow(!bloom.enabled); if (save('ug.glow') === '0') setGlow(false);
 $('go').onclick = () => { G.started = true; $('title').classList.add('gone'); $('hud').hidden = false; startAudio(); lockPtr(); G.camYaw = PI; G.camPitch = .16; setTimeout(() => ui.toast('길을 따라 문을 지나면 비무대가 나옵니다', 4.5), 900); };
 
 /* ---------- 전투 ---------- */
@@ -193,6 +198,6 @@ function frame(now) {
   tick(dt); draw();
 }
 function tick(dt) { let g = dt; if (G.stop > 0) { G.stop -= dt; g = dt * .06; } else if (G.slow > 0) { G.slow -= dt; g = dt * .3; } step(g); camera(dt); fx.update(g, VH * pr); if (G.started) ui.update(dt, cam, VW, VH); }
-Object.assign(G, { tick, draw, press, K, cam, fx, model, setPanel, ui, renderer });
+Object.assign(G, { comp, grade, tick, draw, press, K, cam, fx, model, setPanel, ui, renderer });
 model.setArmed(false); model.resetPhysics(); for (let i = 0; i < 40; i++) step(1 / 60); draw(); requestAnimationFrame(frame);
 $('go').disabled = false; $('go').textContent = '강호로 나서기';
