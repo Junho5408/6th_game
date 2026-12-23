@@ -20,7 +20,7 @@ const eqAt = a => lerp(1.12, 1.42, smooth(.55, 1.25, abs(a > PI ? a - PI * 2 : a
 function onHead(a, th, off) { const k = pow(max(1 - th / 1.1, 0), 2), r = pow(max(sin(th), 0), .88), u = V(r * sin(a), cos(th), r * cos(a)).addScaledVector(PART, k); u.multiplyScalar(lerp(1, 1 / u.length(), k)); return V(SK.x + (RX + off) * u.x, SK.y + (RY + off) * u.y, SK.z + (RZ + off) * u.z); }
 // 다발 하나: a0~a1 폭으로 가르마에서 시작해 이웃과 붙어 내려오다가 split부터 갈라져 y1에서 뾰족하게 모인다
 // lean: 끝이 옆으로 쏠리는 각, curl: 안으로 말림, up: 이웃 위로 겹치는 높이, th0>0: 중간에서 돋아나는 겉다발
-function sheet(a0, a1, y1, o = {}) {
+export function sheet(a0, a1, y1, o = {}) {
   const { off = .015, lean = 0, curl = 0, up = 0, split = .6, th0 = 0, t = .0045, id = 0, p = 2.6, slant = 0, flare = 0, n = 34, lap = 1.05 } = o, C = 12, c = (a0 + a1) / 2, hw = (a1 - a0) / 2, pos = [], uv = [], hn = [], fade = [], idx = [], fl = [], R = C * 2 + 1, W0 = hw * .115;
   const eq = eqAt(c), HL = (eq - th0) * .13, top = onHead(c, eq, off).y, D = top - y1, L = HL + D;
   for (let i = 0; i <= n; i++) {
@@ -42,7 +42,7 @@ function sheet(a0, a1, y1, o = {}) {
 // 뒤로 넘겨 묶은 머리: 이마~귀 위~목덜미의 머리선에서 두상을 타고 묶은 자리로 모이는 면. [머리선 위치(SK 기준), 거쳐 가는 방향]
 const TIE = V(0, -.008, -.122), LINE = [[0, .045, .094, 0, 1.3, -.35], [.045, .04, .08, .45, 1.2, -.4], [.077, .012, .048, .95, .8, -.5], [.091, -.018, .022, 1.1, .3, -.5], [.096, -.018, -.014, 1.05, .1, -.7], [.095, -.062, -.034, .85, -.35, -.9], [.066, -.104, -.050, .42, -.7, -.9], [0, -.114, -.074, 0, -.8, -.9]];
 const lineAt = u => { const f = min(max(abs(u), 0), 1) * (LINE.length - 1), i = min(f | 0, LINE.length - 2), k = f - i, sg = u < 0 ? -1 : 1, G = j => LINE[min(max(j < 0 ? -j : j, 0), LINE.length - 1)], q = [0, 1, 2, 3, 4, 5].map(e => { const a = G(i - 1)[e] * (i < 1 && e % 3 === 0 ? -1 : 1), b = G(i)[e], c = G(i + 1)[e], d = i + 2 < LINE.length ? G(i + 2)[e] : G(LINE.length - 2)[e] * (e % 3 === 0 ? -1 : 1); return .5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k); }); return [V(q[0] * sg, q[1], q[2]), V(q[3] * sg, q[4], q[5])]; };
-function sweep(u0, u1, o = {}) {
+export function sweep(u0, u1, o = {}) {
   const { off = .010, up = 0, t = .0022, id = 0, n = 40, lap = 1.04 } = o, C = 10, c = (u0 + u1) / 2, hw = (u1 - u0) / 2 * lap, pos = [], uv = [], hn = [], idx = [], fl = [], R = C + 1, K = V((TIE.x - SK.x) / RX, (TIE.y - SK.y) / RY, (TIE.z - SK.z) / RZ).normalize(), P = [];
   for (let i = 0; i <= n; i++) for (let q = 0; q <= C; q++) {
     const v = i / n, x = -cos(q / C * PI); let u = c + x * hw; if (u > 1) u -= 2; if (u < -1) u += 2; const [S, M] = lineAt(u), d = V(S.x / RX, S.y / RY, S.z / RZ).normalize().multiplyScalar((1 - v) ** 2).addScaledVector(M.normalize(), 2 * v * (1 - v)).addScaledVector(K, v * v).normalize();
@@ -109,10 +109,11 @@ export class Byeokha extends Hero {
       gold: toon(0xc79a4e, { rim: .3, metal: 1 }), jade: toon(0x2fc79a, { rim: .7, emissive: 0x0f8f6c, ei: .4, gloss: 1.6 }), scab: toon(0x101a1b, { rim: .5, gloss: .9 }), grip: toon(0x14322d, { rim: .2, fColor: '{float k=abs(sin(vU.x*25.13+vU.y*46.))*abs(sin(vU.x*25.13-vU.y*46.));diffuseColor.rgb*=.5+1.3*smoothstep(.1,.5,k);}' }), blade: new THREE.MeshStandardMaterial({ metalness: .55, roughness: .2, emissiveIntensity: .35 }),
     };
     M.face.emissive.set(0x1c1210); M.skin.emissive.set(0x1c1210);
-    this.face(J); dress(this, scene, AT, J); this.hair(scene, J); this.gear(scene, AT, J);
+    this.face(J); this.clothes(scene, AT, J); this.hair(scene, J); this.gear(scene, AT, J);
     this.dyn.push(...this.bodyR.meshes); this.scene.traverse(o => { const u = o.userData.outline && o.material.uniforms?.w; if (u) u.value = .0014; });
     for (const m of [M.hair, M.tress]) m.userData.out.uniforms.col.value = new THREE.Color(.9, 1.45, 1.3); for (const m of [M.face, M.skin]) m.userData.out?.uniforms && (m.userData.out.uniforms.col.value = new THREE.Color(1.5, .8, .62));
   }
+  clothes(scene, AT, J) { dress(this, scene, AT, J); }
   face() {
     const { M, bodyR: B } = this, { geometry } = this.mdl; { const f = geometry('face'), h = this.AT.head, o = B.add(f, M.face, true, true).children[0]; o.geometry = cut(f.clone(), (x, y, z) => (abs(x) < .03 && y - h.y < .03 && z - h.z > .06) || (abs(x) > .068 && z - h.z < .03)); } // 입 둘레와 귀 안쪽에는 외곽선을 긋지 않는다
     const flat = (c, map) => new THREE.MeshBasicMaterial({ color: c, map: map || null, side: DS, transparent: true, depthWrite: false }), put = (g, m, order) => { const o = B.add(g, m, false); o.castShadow = false; o.renderOrder = order; };
