@@ -9,13 +9,15 @@ import * as DATA from '../model/hongyeon/hongyeon.js';
 const T = Object.fromEntries(['skin', 'front', 'back'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [n, t]; }));
 
 // 눈은 텍스처에 그려져 있으므로, 눈꺼풀을 셰이더로 덧그려 감는다
+// 안치마 주름: uv.x = 2 + 주름의 깊이
+export const PLEAT = `{float k=vH.x-2.;if(k>-.01)diffuseColor.rgb*=mix(.45,2.1,smoothstep(.15,.98,k))*(1.-.35*(1.-smoothstep(0.,.10,vH.y)));}`;
 const LID = `if(lid>.01&&vR.z>.06&&vR.y>1.590&&vR.y<1.625){float r=step(0.,vR.x),u=(vR.x-mix(-.0325,.0415,r))/.0235;float k=1.-u*u;if(k>0.){float top=1.6100+.0065*k,low=1.6035-.0040*k,y=mix(top,low,lid);float a=smoothstep(.0,.25,k);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.52,.47),smoothstep(y-.0006,y+.0004,vR.y)*(1.-smoothstep(top-.0004,top+.0016,vR.y))*a);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.008,.010),(1.-smoothstep(.0007,.0015,abs(vR.y-y)))*a*smoothstep(.05,.4,lid));}}`;
 // 머릿결: uv.x = 다발 번호 + 너비 방향, uv.y = 뿌리 0에서 끝 1 (+2 안쪽 겹, +6 두피와 틀어 올린 머리)
 export const HAIR = `{float l=floor(vH.y*.5),t=vH.y-l*2.,cp=step(2.5,l),id=floor(vH.x),u=fract(vH.x),e=abs(u*2.-1.),a=mix(u*7.+id*17.+floor(t*.01),u*170.,cp);
   float n=vn(vec2(a,t*1.6+id*5.)),m=vn(vec2(a*3.3+7.,t*4.+id*3.));vec3 c=mix(vec3(.40,.31,.245),vec3(.655,.545,.455),smoothstep(.18,.60,n*.7+m*.3));c=mix(c,vec3(.80,.71,.62),smoothstep(.62,.85,n)*.6);
   c*=mix(1.,.62,(1.-cp)*pow(e,4.));c*=mix(.74,1.,mix(smoothstep(0.,.30,t),1.,cp));float y=vR.y+.014*(vn(vec2(a*1.6,3.))-.5);c=mix(c,vec3(.93,.88,.82),(smoothstep(1.628,1.645,y)-smoothstep(1.655,1.675,y))*smoothstep(.25,.6,n)*.65*step(l,.5));
-  if(l>.5&&l<1.5)c*=vec3(.52,.44,.43);diffuseColor.rgb=c;}`;
+  float ln=vn(vec2(mix(u*15.+id*9.,u*150.,cp),t*1.1+id));c*=1.-.24*smoothstep(.56,.72,ln);c*=vec3(.95,.935,.96);if(l>.5&&l<1.5)c*=vec3(.52,.44,.43);diffuseColor.rgb=c;}`;
 // 소매가 넓어서 팔이 가슴을 가로지르는 각도를 줄인다
 const arm = p => ({ ...p, ...(p.shR ? { shR: [p.shR[0], min(p.shR[1], p.shR[1] * .45), p.shR[2]] } : {}), ...(p.shL ? { shL: [p.shL[0], max(p.shL[1], p.shL[1] * .45), p.shL[2]] } : {}) }), WIDE = Object.fromEntries(Object.entries(CLIPS).map(([k, c]) => [k, { ...c, keys: c.keys.map(([t, p]) => [t, arm(p)]) }]));
 
@@ -31,7 +33,7 @@ export class Hongyeon extends Hero {
     const DYE = '{vec3 c=diffuseColor.rgb;float k=smoothstep(.45,.75,(c.r-max(c.g,c.b))/max(c.r,.001))*dye;diffuseColor.rgb=mix(c,tint*dot(c,vec3(.5,.3,.2))*2.2,k);if(!gl_FrontFacing)diffuseColor.rgb=mix(vec3(.10,.010,.018),tint*.05,dye);}', silk = map => toon(0xffffff, { rim: 0, side: DS, shade: '.34,.24,.28', map, ...vR, fColor: 'diffuseColor.rgb*=.86;' + DYE, fOut: edge('.12') });
     const M = this.M = {
       skin: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.skin, ...vR, fColor: LID }), hand: toon(0xeccfcf, { rim: .05, shade: '.38,.24,.25' }),
-      front: silk(T.front), back: silk(T.back), black: toon(0x1b191d, { rim: .10, side: DS, shade: '.10,.09,.14', ...vR, fOut: edge('.10') }), boot: toon(0x17151a, { rim: .2 }), red: toon(0x8a1c22, { rim: .1 }), leaf: toon(0x8c161e, { rim: .2, side: DS, ...vR, fColor: DYE }),
+      front: silk(T.front), back: silk(T.back), black: toon(0x1f1d21, { rim: .10, side: DS, shade: '.10,.09,.14', ...vR, fColor: PLEAT, fOut: edge('.10') }), boot: toon(0x17151a, { rim: .2 }), red: toon(0x8a1c22, { rim: .1 }), leaf: toon(0x8c161e, { rim: .2, side: DS, ...vR, fColor: DYE }),
       hair: toon(0xffffff, { rim: .04, shade: '.40,.30,.30', ...vR, fColor: HAIR }),
       gold: toon(0xc48f48, { rim: .3, metal: 1 }), lac: toon(0x1a1216, { rim: .6, gloss: 1.5 }), cord: toon(0x8a1a22, { rim: .3 }), blade: new THREE.MeshStandardMaterial(),
     };

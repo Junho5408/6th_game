@@ -42,6 +42,10 @@ aj = abs(TA); low_ = .660 + .034 * np.clip(aj / 1.25, 0, 1) ** 1.2; gap = np.whe
 cx = X0 + dxp; samp = lambda x, y_: rs(FC, np.stack([x, y_], -1) * 2048 / 920); eR, eL = samp(cx + (461.5 - X0), FY_), samp(461.5 - dxp, FY_); q_ = ss(508.5, 512.5, cx)[..., None]; E = eL * (1 - q_) + eR * q_
 ux = cx + 461.5 - X0; crease = np.interp(ux, [488, 497, 510, 525, 540, 550, 560, 572, 582], [331, 322.5, 313, 310.5, 310, 313, 317.5, 318.5, 321]); em = ss(-1.5, 1.5, FY_ - crease) * (1 - ss(.72, 1, np.hypot((ux - 537) / 58, (FY_ - 328) / 34))) * (1 - ss(579, 583, ux)); wing = (1 - ss(.7, 1.1, abs(FY_ - 329.3) / np.maximum((592 - ux) * .17, .05))) * (ux > 570) * (ux < 592); em = np.maximum(em, wing)
 hal = np.exp(-((ux - 556) / 30) ** 2 - ((FY_ - 326) / 13) ** 2)[..., None]; base = base * (1 - hal * A(.30, .27, .06))      # 눈두덩의 붉은 기
+def crease_(P, w_, k_):  # 가는 선과 아래쪽 옅은 그늘
+    global base
+    P = np.array(P, float); y_ = cv2.GaussianBlur(np.interp(dxp, P[:, 0], P[:, 1]).astype('f4'), (0, 0), 8); m = ss(P[0, 0] - 3, P[0, 0] + 12, dxp) * (1 - ss(P[-1, 0] - 45, P[-1, 0], dxp)); d_ = FY_ - y_; base = base * (1 - (m * (np.exp(-(d_ / w_) ** 2) * k_ + (d_ > 0) * np.exp(-d_ / 9) * k_ * .35))[..., None] * A(.44, .42, .30))
+crease_([(14, 712), (24, 703), (40, 697), (70, 695), (105, 690), (150, 680)], 1.3, .62)
 T = base * (1 - em[..., None]) + E * em[..., None]
 def paste(cx_, cy_, rx, ry, soft):  # 원화에서 살색과의 차이만 옮겨 둘레에 테두리가 남지 않게 한다
     global T

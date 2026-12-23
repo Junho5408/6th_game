@@ -31,7 +31,7 @@ for S, s in (('L', 1), ('R', -1)):
     for c, (p, P) in enumerate(SLV):
         for k in range(4): bone(f'sleeve{c}{k}{S}', p + S if k == 0 else f'sleeve{c}{k-1}{S}', A(*P[k]) * m, q1 if p == 'sh' else q2)
 # 겉치마 단면: 타원. 옷과 뼈가 같은 식을 쓴다
-SY = [.36, .28, .20, .10, 0, -.12, -.30, -.49, -.69, -.92]; SW = [.134, .142, .156, .188, .214, .240, .290, .362, .455, .575]; SD = [.137, .143, .148, .160, .172, .188, .218, .262, .318, .385]; SZ = [.189, .184, .175, .165, .158, .152, .145, .138, .130, .122]
+SY = [.36, .28, .20, .10, 0, -.12, -.30, -.49, -.69, -.92]; SW = [.104, .134, .156, .188, .214, .240, .290, .362, .455, .575]; SD = [.114, .136, .148, .160, .172, .188, .218, .262, .318, .385]; SZ = [.189, .184, .175, .165, .158, .152, .145, .138, .130, .122]
 def ev(y, tab, Y=SY): Y, tab = np.asarray(Y, float), np.asarray(tab, float); o = np.argsort(Y); return np.interp(np.asarray(y, float), Y[o], tab[o])
 def coat(y, a, k=1.): return np.stack([ev(y, SW) * k * np.sin(a), y, ev(y, SZ) + ev(y, SD) * k * np.cos(a)], -1)
 NC, LV = 12, [.05, -.12, -.30, -.49, -.69, -.90]; TH = np.arange(NC) / NC * 2 * np.pi
