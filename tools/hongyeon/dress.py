@@ -82,7 +82,7 @@ def sleeve(s):
         U = np.stack([4 + np.clip(arc / .5, 0, .99) * 1000, HT + 322 + u * 636], -1); G, U = G[pick], U[pick]
         solid(name, G, wf, False, uv=U / A(WD, HU), out=A(0, 0, side)); tubes('gold', G[:, -1], .0022, wf)
     # 손목을 감싸는 검은 속소매와 금테
-    sh, el, wr = ARM[S]; d_ = (wr - el) / np.linalg.norm(wr - el); path = np.array([wr + d_ * k for k in np.linspace(-.050, .012, 8)]); solid('black', tube(path, np.linspace(.031, .0275, 8), 20), lambda P: armw(P, S, False)); solid('gold', tube(np.array([wr + d_ * k for k in (.006, .008, .014, .016)]), np.array([.028, .0305, .0305, .028]), 20), lambda P: armw(P, S, False))
+    sh, el, wr = ARM[S]; d_ = (wr - el) / np.linalg.norm(wr - el); path = np.array([wr + d_ * k for k in np.linspace(-.066, -.006, 8)]); solid('black', tube(path, np.linspace(.031, .0275, 8), 20), lambda P: armw(P, S, False)); solid('gold', tube(np.array([wr + d_ * k for k in (-.012, -.010, -.005, -.003)]), np.array([.0272, .0292, .0292, .0272]), 20), lambda P: armw(P, S, False))
 sleeve(1); sleeve(-1)
 # --- 앞 띠 두 줄과 허리 술, 다리와 장화
 def strip(x0, x1, y0, y1, w_, off):

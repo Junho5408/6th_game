@@ -74,35 +74,16 @@ egg = (HV - A(HX0, .800, .135)) / A(.080, .125, .105) ** 2; egg /= np.linalg.nor
 for (V, F_), l in zip(EYES, (eyeL, eyeR)):
     put('skin', V, np.tile(hn_[l].mean(0), (len(V), 1)), faceuv(V), hw(V), F_); P = HV[l]; s_ = np.sign(P[:, 0].mean() - HX0); x = abs(P[:, 0] - HX0); t = (x - x.min()) / (x.max() - x.min()); i_, o_ = P[x.argmin()], P[x.argmax()]; u_ = (P[:, 1] > i_[1] + (o_[1] - i_[1]) * t) & (t > .12); o = np.argsort(t[u_]); P, t = P[u_][o], t[u_][o]        # 속눈썹: 눈꺼풀에서 앞으로 나온 띠
     tip = P + np.stack([s_ * .0030 * t ** 2, .0008 + .0022 * t, .0004 + .0040 * ss(.25, .75, t) * (1 - .4 * t)], 1); base_ = P + A(0, .0016, -.0004); G = np.stack([base_, (base_ + tip) / 2 + A(0, .0006, .0004), tip]); gv, gn, gf = grid(G); gn = np.tile(hn_[l].mean(0), (len(gv), 1)); put('lash', np.r_[gv, gv], np.r_[gn, gn], np.zeros((2 * len(gv), 2)), hw(np.r_[gv, gv]), np.r_[gf, gf[:, ::-1] + len(gv)])
-# 손: 운휘의 손(CC0)을 갸름하게 고치고 두 번 매끈하게 나눈다. uv는 손톱 자리(가로, 세로)
-M_, hp, hn, hu, hsi, hsw, hfa = HM; bn = [b[0] for b in M_['bones']]; W0 = HB_['wrL']; FG = ('Thumb', 'Index', 'Middle', 'Ring', 'Little'); lp = hp.copy(); fa = hfa[(hp[:, 0] > .50)[hfa].all(1)]
-u, i = np.unique(np.round(lp, 4), axis=0, return_inverse=True); i = i.ravel(); HW = np.zeros((len(u), NB)); 
-for k in range(4):
-    for a, (b, q_) in enumerate(zip(hsi[:, k], hsw[:, k])):
-        nm = bn[b]
-        if lp[a, 0] > .49 and q_ > 0: HW[i[a], B(nm if nm in idx else 'elL')] += q_
-HW /= np.maximum(HW.sum(1, keepdims=True), 1e-9); F = i[fa]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; _, keep_ = np.unique(np.sort(F, 1), axis=0, return_index=True); F = F[np.sort(keep_)]
-cc = trimesh.graph.connected_components(np.vstack([F[:, [0, 1]], F[:, [1, 2]]])); big = max(cc, key=len); F = F[np.isin(F, big).all(1)]; us, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); m_ = trimesh.Trimesh(u[us], F, process=False); P, HW, Fs = u[us], HW[us], F
-for _ in range(2):  # 위치와 가중치를 같은 규칙(면의 이어짐)으로 나눈다
-    C_ = np.hstack([P, HW, np.zeros((len(P), -(3 + HW.shape[1]) % 3))]); r_ = [trimesh.remesh.subdivide_loop(C_[:, q:q + 3], Fs, iterations=1) for q in range(0, C_.shape[1], 3)]; Fs = np.array(r_[0][1]); C_ = np.hstack([q[0] for q in r_]); P, HW = C_[:, :3], np.maximum(C_[:, 3:3 + HW.shape[1]], 0)
-nr = hnorm(P, Fs); huv = np.tile(A(3., -4.), (len(P), 1)); P0 = P.copy()
-for fi, Fn in enumerate(FG):
-    j = [HB_[f'{Fn}{k}L'] for k in range(3)]; own = HW[:, [B(f'{Fn}{k}L') for k in range(3)]].sum(1); d = (j[2] - j[1]) / np.linalg.norm(j[2] - j[1]); far = ((P0 - j[2]) @ d)[own > .6].max(); j.append(j[2] + d * far); L_ = np.cumsum([0] + [np.linalg.norm(j[k + 1] - j[k]) for k in range(3)])
-    c, s_ = np.zeros_like(P), np.zeros(len(P)); best = np.full(len(P), 9.)
-    for k in range(3): e = j[k + 1] - j[k]; t = np.clip((P0 - j[k]) @ e / (e @ e), 0 if k else -1, 1); q_ = j[k] + t[:, None] * e; dd = np.linalg.norm(P0 - q_, axis=1); m = dd < best; best[m] = dd[m]; c[m] = q_[m]; s_[m] = (L_[k] + t * np.linalg.norm(e))[m]
-    r = np.interp(s_, [L_[0], L_[0] + .45 * (L_[1] - L_[0]), L_[1], (L_[1] + L_[2]) / 2, L_[2], L_[2] + .6 * far, L_[3]], [1., .92, 1.03, .92, .97, .92, .96]) * (.95 if fi else .97); g_k = ss(.35, .9, own) * ss(L_[0] - .002, L_[0] + .006, s_); P = P + (c - P0) * ((1 - r) * g_k)[:, None]
-    up_ = A(0, 1, 0) if fi else np.cross(d, A(.3, .1, -.95)); up_ = up_ - d * (up_ @ d); up_ /= np.linalg.norm(up_); sd = np.cross(d, up_); hw_ = np.abs((P0 - c) @ sd)[(own > .9) & (s_ > L_[2]) & (s_ < L_[2] + far * .7)].max(); m = own > .5; facing = nr @ up_
-    huv[m, 0] = np.minimum(np.abs((P0 - c) @ sd) / (hw_ * (.80 if fi else .66)) + 2.5 * np.clip(.15 - facing, 0, 1), 3.9)[m]; huv[m, 1] = np.maximum((s_ - (L_[3] - far * .40)) / (far * .50), -4)[m]
-    if fi: kn = np.exp(-((P0 - (j[0] + A(.002, .006, 0))) ** 2 / A(.0085, .02, .0052) ** 2).sum(1)) * (nr[:, 1] > 0); P[:, 1] += .0022 * kn
-def hshape(p): q = p - W0; x = q[:, 0]; z = q[:, 2]; return W0 + np.stack([x + np.maximum(x - .062, 0) * .14, q[:, 1], z * (1 - .13 * ss(.0, .03, x))], 1)
-q = P - W0; rs_ = q[:, 0] < .004; mid = np.array([(q[rs_, k].max() + q[rs_, k].min()) / 2 for k in (1, 2)]); t = 1 - ss(.0, .042, q[:, 0]); P[:, 1:] -= mid * t[:, None]; P[:, 1:] = W0[1:] + (P[:, 1:] - W0[1:]) * (1 - .24 * (1 - ss(.004, .040, q[:, 0])))[:, None]     # 가는 손목
-P = hshape(P)
-for S, s in (('L', 1), ('R', -1)):
-    V = np.array([handpos(p * A(s, 1, 1), S) for p in P]); w = HW.astype('f4').copy()
-    if S == 'R':
-        w = Z(V)
-        for nm in list(idx):
-            if nm.endswith('L') and HW[:, idx[nm]].any(): w[:, idx[nm[:-1] + 'R']] = HW[:, idx[nm]]
-    F_ = Fs if s > 0 else Fs[:, ::-1]; n_ = hnorm(V, F_); put('hand', V, n_, huv, w, F_)
-    if (n_ * (V - V.mean(0))).sum() < 0: print('손 면이 뒤집힘', S)
-print('손', len(P), len(Fs))
+# 손: hand.py로 조각한 두 손을 손목에 붙인다. 오래 걸려서 같은 코드면 지난 결과를 쓴다
+import os, hashlib, pickle; from concurrent.futures import ProcessPoolExecutor
+hsrc = open(__file__.replace('build.py', 'hand.py')).read(); HNS = dict(globals()); exec(hsrc, HNS)
+def bake_hand(S): return HNS['HANDS'][S].bake()
+hkey = f'{W}/hand_{hashlib.md5(hsrc.encode()).hexdigest()[:10]}.pkl'
+if not os.path.exists(hkey):
+    with ProcessPoolExecutor(2) as ex: r_ = dict(zip('RL', ex.map(bake_hand, 'RL')))
+    pickle.dump(r_, open(hkey, 'wb'))
+r_ = pickle.load(open(hkey, 'rb')); cv2.imwrite(OUT + '/hand.webp', np.hstack([r_[S][4] for S in 'RL']).clip(0, 255).astype('u1')[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, 92])
+for k, (S, s) in enumerate((('R', -1), ('L', 1))):
+    V, n_, uv_, F_, _ = r_[S]; V = np.array([handpos(HB_['wr' + S] + A(s * q[0], q[1], q[2]) / (HK * K), S) for q in V]); n_ = np.array([rot(conj(Q3[S]), A(s * q[0], q[1], q[2])) for q in n_]); w = Z(V); b_ = ss(.002, -.022, r_[S][0][:, 0]); w[:, B('wr' + S)] = 1 - b_; w[:, B('el' + S)] = b_
+    put('hand', V, n_, np.stack([(uv_[:, 0] + k) / 2, uv_[:, 1]], 1), w, F_[:, ::-1] if s < 0 else F_)
+print('손', [(len(r_[S][0]), len(r_[S][3])) for S in 'RL'])

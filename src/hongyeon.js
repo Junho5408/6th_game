@@ -6,15 +6,13 @@ import { Hero, Chain, CLIPS } from './hero.js';
 import { edge, DS, f3 } from './cloth.js';
 import * as DATA from '../model/hongyeon/hongyeon.js';
 
-const T = Object.fromEntries(['skin', 'front', 'back'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [n, t]; }));
+const T = Object.fromEntries(['skin', 'hand', 'front', 'back'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [n, t]; }));
 
 // 눈은 텍스처에 그려져 있으므로, 눈꺼풀을 셰이더로 덧그려 감는다
 // 안치마 주름: uv.x = 2 + 주름의 깊이
 export const PLEAT = `{float k=vH.x-2.;if(k>-.01)diffuseColor.rgb*=mix(.45,2.1,smoothstep(.15,.98,k))*(1.-.35*(1.-smoothstep(0.,.10,vH.y)));}`;
 const LID = `if(lid>.01&&vR.z>.02&&vR.y>1.590&&vR.y<1.627){float r=step(0.,vR.x),u=(vR.x-mix(-.0335,.0425,r))/.0250;float o=u*(r*2.-1.),k=1.-u*u*u*u;if(k>0.){float top=1.6112+.0072*k+.0022*max(o,0.),low=1.6052-.0057*(1.-u*u)+.0012*o,y=mix(top,low,lid);float a=smoothstep(.0,.12,k);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.565,.55),smoothstep(y-.0006,y+.0004,vR.y)*(1.-smoothstep(top-.0004,top+.0016,vR.y))*a);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.008,.010),(1.-smoothstep(.0007,.0015,abs(vR.y-y)))*a*smoothstep(.05,.4,lid));}}`;
-// 손: uv = 손톱 자리의 가로·세로. 손끝은 붉은 기, 손톱은 다홍 칠과 하이라이트
-const HAND = `{vec3 c=vec3(.86,.75,.715);float v=vH.y,u=vH.x;c=mix(c,c*vec3(1.,.86,.84),smoothstep(-3.2,.4,v)*.55);float d=pow(abs(u),2.4)+pow(abs(v),2.4);c=mix(c,vec3(.42,.035,.045),1.-smoothstep(.86,1.,d));c=mix(c,vec3(.95,.55,.52),(1.-smoothstep(.10,.20,length(vec2(u,(v+.10)*.30))))*.8);diffuseColor.rgb*=c;}`;
 // 머릿결: uv.x = 다발 번호 + 너비 방향, uv.y = 뿌리 0에서 끝 1 (+2 안쪽 겹, +6 두피와 틀어 올린 머리)
 export const HAIR = `{float l=floor(vH.y*.5),t=vH.y-l*2.,cp=step(2.5,l),id=floor(vH.x),u=fract(vH.x),e=abs(u*2.-1.),a=mix(u*7.+id*17.+floor(t*.01),u*170.,cp);
   float n=vn(vec2(a,t*1.6+id*5.)),m=vn(vec2(a*3.3+7.,t*4.+id*3.));vec3 c=mix(vec3(.50,.40,.315),vec3(.64,.53,.43),smoothstep(.18,.60,n*.7+m*.3));c=mix(c,vec3(.80,.71,.62),smoothstep(.62,.85,n)*.6);
@@ -23,7 +21,6 @@ export const HAIR = `{float l=floor(vH.y*.5),t=vH.y-l*2.,cp=step(2.5,l),id=floor
 // 소매가 넓어서 팔이 가슴을 가로지르는 각도를 줄인다
 const arm = p => ({ ...p, ...(p.shR ? { shR: [p.shR[0], min(p.shR[1], p.shR[1] * .45), p.shR[2]] } : {}), ...(p.shL ? { shL: [p.shL[0], max(p.shL[1], p.shL[1] * .45), p.shL[2]] } : {}) }), WIDE = Object.fromEntries(Object.entries(CLIPS).map(([k, c]) => [k, { ...c, keys: c.keys.map(([t, p]) => [t, arm(p)]) }]));
 
-const GAP = .07; // 쥔 손가락 사이를 붙인다
 export class Hongyeon extends Hero {
   constructor(parent) { super(parent, loadModel(DATA, 'hongyeon/')); this.mood = .6; this.clips = WIDE; this.bodyR.drape = .35; this.bodyR.weight = 2.2; }
   stand(t, br) { // 장죽을 느슨하게 들고, 한 팔은 소매를 늘어뜨린다
@@ -35,7 +32,7 @@ export class Hongyeon extends Hero {
     // 두 번째 의상은 다홍만 다른 색으로 물들인다. 옷 안쪽은 어두운 안감
     const DYE = '{vec3 c=diffuseColor.rgb;float k=smoothstep(.45,.75,(c.r-max(c.g,c.b))/max(c.r,.001))*dye;diffuseColor.rgb=mix(c,tint*dot(c,vec3(.5,.3,.2))*2.2,k);if(!gl_FrontFacing)diffuseColor.rgb=mix(vec3(.17,.014,.022),tint*.10,dye);}', silk = map => toon(0xffffff, { rim: 0, side: DS, shade: '.34,.24,.28', map, ...vR, fColor: 'diffuseColor.rgb*=.86;' + DYE, fOut: edge('.12') });
     const M = this.M = {
-      skin: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.skin, ...vR, fColor: LID }), hand: toon(0xffffff, { rim: .05, shade: '.38,.24,.25', ...vR, fColor: HAND }), lash: new THREE.MeshBasicMaterial({ color: 0x1c0a0c }),
+      skin: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.skin, ...vR, fColor: LID }), hand: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.hand, ...vR }), lash: new THREE.MeshBasicMaterial({ color: 0x1c0a0c }),
       front: silk(T.front), back: silk(T.back), black: toon(0x1f1d21, { rim: .10, side: DS, shade: '.10,.09,.14', ...vR, fColor: PLEAT, fOut: edge('.10') }), boot: toon(0x17151a, { rim: .2 }), red: toon(0x8a1c22, { rim: .1 }), leaf: toon(0x8c161e, { rim: .2, side: DS, ...vR, fColor: DYE }),
       hair: toon(0xffffff, { rim: .04, shade: '.42,.31,.20', ...vR, fColor: HAIR }),
       gold: toon(0xc48f48, { rim: .3, metal: 1 }), lac: toon(0x1a1216, { rim: .6, gloss: 1.5 }), cord: toon(0x8a1a22, { rim: .3 }), blade: new THREE.MeshStandardMaterial(),
@@ -46,17 +43,18 @@ export class Hongyeon extends Hero {
     this.dyn.push(...B.meshes); this.pipe(scene, J);
   }
   pipe(scene, J) { // 장죽: 먹칠한 대, 금 물부리와 대통, 대통 속의 불씨
-    const { M } = this, R = this.sword = new THREE.Group(), P = new THREE.Group(), z = g => g.rotateX(PI / 2); R.position.set(.016, -.053, .012); J.wrR.add(R); R.add(P); P.position.z = .13; /* 대의 뒤쪽을 쥐어 물부리가 몸을 찌르지 않게 */
+    const { M } = this, R = this.sword = new THREE.Group(), P = new THREE.Group(), z = g => g.rotateX(PI / 2); R.position.set(.020, -.055, .012); J.wrR.add(R); R.add(P); P.position.z = .13; /* 대의 뒤쪽을 쥐어 물부리가 몸을 찌르지 않게 */
     mesh(z(lathe([[.0068, -.34], [.0074, .0], [.0070, .60]], 1, 14)), M.lac, P); mesh(z(lathe([[.0022, -.46], [.0048, -.455], [.0052, -.40], [.0086, -.37], [.0090, -.33], [.0068, -.325]], 1, 16)), M.gold, P); mesh(z(lathe([[.0070, .58], [.0100, .585], [.0100, .615], [.0080, .66], [.0086, .71], [.0066, .725]], 1, 16)), M.gold, P); for (const y of [-.10, .14, .36]) mesh(z(lathe([[.0068, y], [.0090, y + .003], [.0090, y + .012], [.0068, y + .015]], 1, 14)), M.gold, P);
     const bowl = this.bowl = new THREE.Group(); bowl.position.set(0, .004, .712); P.add(bowl); mesh(lathe([[.004, -.008], [.012, .0], [.0185, .018], [.0195, .034], [.0165, .035], [.0145, .025], [.001, .022]], 1, 22), M.gold, bowl); this.coal = mesh(new THREE.SphereGeometry(.0138, 12, 8).scale(1, .45, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .75, .16) }), bowl, [0, .026, 0], false);
     const smoke = ph => patch(new THREE.MeshBasicMaterial({ color: 0xe6dfe6, transparent: true, depthWrite: false, side: DS }), { fColor: `{float e=abs(cos(vU.x*6.2832)),v=vU.y,n=vn(vec2(vU.x*9.+${f3(ph)},v*7.-uTime*.9));diffuseColor.a=.55*pow(1.-e*e,.8)*smoothstep(0.,.05,v)*pow(1.-v,1.3)*(.35+.9*n);}` });
     for (const [x, l, w, t, ph] of [[0, .75, .030, .3, 0], [.004, .55, .020, -.2, 2.1], [-.004, .95, .044, .1, 4.4]]) { const c = new Chain(scene, bowl, [x, .034, 0], 20, l, w, .001, smoke(ph), { dir: [t, 1, 0], stiff: .02, soft: .4, g: -4.2, air: 2.2, wf: u => .12 + 1.4 * u }); c.mesh.castShadow = false; c.mesh.children.forEach(o => o.visible = false); this.chains.push(c); }
     this.chains.push(this.tassel = new Chain(scene, P, [0, -.006, -.30], 9, .19, .0042, .0042, M.cord, { stiff: .05, wf: u => u < .35 ? .4 : u < .45 ? 1.9 : 1.5 + u }));
   }
-  setArmed() { if (this.armed) return; this.armed = true; this.bodyR.pose('R', [1.05, 1.08, 1.12, 1.15], .8); [[-.291, .01, -.062], [.633, .95, .586], [.443, .665, .410]].forEach((r, k) => this.J[`Thumb${k}R`].rotation.set(...r)); ['Index', 'Middle', 'Ring', 'Little'].forEach((f, i) => { this.J[f + '0R'].rotation.x = GAP * (i - 1.5); }); /* 엄지는 대를 반대편에서 감는다 */ this.bodyR.pose('L', [.14, .20, .29, .39], .6); }
+  setArmed() { this.armed = true; } // 손은 쥔 모양 그대로 조각되어 있다(tools/hongyeon/hand.py)
   setGear(w, a) { const u = this.hemU; u.rimC.value.set(w.mid).lerp(new THREE.Color(1, 1, 1), .25); u.dye.value = a.tint ? 1 : 0; u.tint.value.set(a.tint ?? 0xffffff); this.coal.material.color.set(w.mid).multiplyScalar(2.4); }
   update(dt, s) { // 소매가 몸통과 허벅지를 파고들지 않게
     const C = this.bodyR.sleeveCaps ||= [.175, .135, .135].map(r => ({ a: V(), b: V(), r })), J = this.J; J.hips.getWorldPosition(C[0].a); J.upper.getWorldPosition(C[0].b); ['R', 'L'].forEach((q, i) => { J['hp' + q].getWorldPosition(C[i + 1].a); J['kn' + q].getWorldPosition(C[i + 1].b); });
+    const A = this.bodyR.armAxis ||= { L: V(), R: V() }, e = this.elP ||= V(); for (const q of ['L', 'R']) { J['wr' + q].getWorldPosition(A[q]).sub(J['el' + q].getWorldPosition(e)).normalize(); }
     super.update(dt, s);
   }
   express(dt, s) { // 눈 깜빡임, 맞거나 쓰러지면 감는다
