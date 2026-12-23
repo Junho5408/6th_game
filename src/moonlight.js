@@ -7,7 +7,7 @@ import { Chain, Skirt } from './hero.js';
 import { LN, LIGHT, leatherC, leatherO, wool, woolO, silkO, edge, crease, atan2, DS, f3, cut, split, weld, bootGeo } from './cloth.js';
 
 /* ---------- 부드러운 흔들림: 모프 타깃과 그것을 움직이는 용수철 ---------- */
-const SOFT = ['sway', 'lift', 'push', 'breath', 'sleeveL', 'sleeveR'], LIM = { sway: .7, lift: 1.1, push: .8 }; // 한도(cm)
+const SOFT = ['sway', 'lift', 'push', 'breath', 'sleeveL', 'sleeveR'], LIM = { sway: 1.1, lift: 1.7, push: 1.2 }; // 한도(cm)
 class Soft {
   constructor(H, AT, robe) {
     this.H = H; this.meshes = []; this.v = Object.fromEntries(SOFT.map(k => [k, 0])); this.d = { sway: 0, lift: 0, push: 0 }; this.p = V(); this.q = V(); this.last = null; this.vel = V(); this.arm = { L: null, R: null }; this.t = 0;
@@ -30,7 +30,7 @@ class Soft {
     if (!this.last || this.last.distanceToSquared(p) > 1) { this.last = p.clone(); vel.set(0, 0, 0); return; }
     q.subVectors(p, this.last).divideScalar(dt); this.last.copy(p); const ax = (q.x - vel.x) / dt, ay = (q.y - vel.y) / dt, az = (q.z - vel.z) / dt; vel.copy(q); q.set(ax, ay, az); const L = q.length(); if (L > 45) q.multiplyScalar(45 / L);
     q.transformDirection(this.inv ||= new THREE.Matrix4()); q.set(ax, ay, az).multiplyScalar(L > 45 ? 45 / L : 1).applyQuaternion(J.upper.getWorldQuaternion(this.wq ||= new THREE.Quaternion()).invert()); // 가슴 기준 가속도
-    const h = 1 / 120; let T = min(dt, .05); while (T > 1e-6) { const e = min(h, T); T -= e; for (const [k, a] of [['sway', q.x], ['lift', q.y], ['push', q.z]]) { d[k] += (-a * 5.5 - v[k] * 210 - d[k] * 15) * e; v[k] += d[k] * e; const m = LIM[k]; if (abs(v[k]) > m) { v[k] = clamp(v[k], -m, m); d[k] *= .4; } } }
+    const h = 1 / 120; let T = min(dt, .05); while (T > 1e-6) { const e = min(h, T); T -= e; for (const [k, a] of [['sway', q.x], ['lift', q.y], ['push', q.z]]) { d[k] += (-a * 9.4 - v[k] * 210 - d[k] * 15) * e; v[k] += d[k] * e; const m = LIM[k]; if (abs(v[k]) > m) { v[k] = clamp(v[k], -m, m); d[k] *= .4; } } }
     const run = smooth(1, 8, H.gaitV || 0); this.br = (this.br || 0) + dt * lerp(1.9, 5.2, run); v.breath = lerp(.55, 1, run) * sin(this.br);
     for (const s of ['L', 'R']) { const w = J['wr' + s].getWorldPosition(this.tmp ||= V()), a = this.arm[s]; if (a) { const sp = a.distanceTo(w) / dt; v['sleeve' + s] = damp(v['sleeve' + s], min(sp * .16, 1) * (.8 + .2 * sin(this.t * 17 + (s === 'L' ? 2 : 0))), 9, dt); a.copy(w); } else this.arm[s] = w.clone(); }
     for (const m of this.meshes) SOFT.forEach((k, i) => m.morphTargetInfluences[i] = v[k]);
@@ -115,7 +115,7 @@ export function dress(H, scene, AT, J) {
   { // 망토: 목에서 어깨를 넘어 떨어진다. 왼팔과 몸통을 뚫지 않게 따로 막는다
     const y0 = N - .001 - AT.upper.y, z0 = AT.neck.z - AT.upper.z, prof = new THREE.CatmullRomCurve3([[.090, .016], [.122, .002], [.166, -.022], [.206, -.066], [.230, -.15], [.250, -.31], [.272, -.49], [.292, -.66]].map(q => V(q[0], q[1], 0))), A0 = .30, A1 = 3.75;
     const k = H.cape = skirt(C.cape, { anchor: J.upper, C: 40, R: 14, hold: .06, shape: (r, u, v) => { const a = lerp(A0, A1, u), q = prof.getPoint(v), side = .5 + .5 * abs(sin(a)), rad = lerp(lerp(.092, .165, min(v * 2.2, 1)), q.x, side) + .017 * smooth(.22, 1, v) * cos(u * PI * 11); r.set(sin(a) * rad, y0 + q.y * lerp(.94, 1, side) - .02 * (1 - smooth(0, .15, v)) * max(cos(a), 0), cos(a) * rad * .86 + z0); } });
-    const seg = r => ({ a: V(), b: V(), r }), body = seg(.135), hip = seg(.165), bust = seg(.088), up = seg(.072), fore = seg(.070), g = (n, v) => J[n].getWorldPosition(v);
+    const seg = r => ({ a: V(), b: V(), r }), body = seg(.135), hip = seg(.165), bust = seg(.095), up = seg(.072), fore = seg(.070), g = (n, v) => J[n].getWorldPosition(v);
     k.step = (h, t, legs, wind) => { g('spine', body.a); g('upper', body.b); g('shL', up.a); g('elL', up.b); up.a.lerp(up.b, .24); fore.a.copy(up.b); g('wrL', fore.b); g('hips', hip.a); hip.b.copy(hip.a); hip.a.y += .06; hip.b.y -= .14; J.upper.localToWorld(bust.a.set(.075, soft.c.y - AT.upper.y, soft.c.z - .060)); J.upper.localToWorld(bust.b.set(.045, soft.c.y - AT.upper.y - .10, soft.c.z - .085)); drape(k, h, t, [body, hip, bust], [up, fore], wind); };
   }
   wear(ring(N - .004, .017, .0055, .0165, 1.0, -.008), C.strip); // 앞은 트고 옷깃이 보이게
@@ -128,6 +128,7 @@ export function dress(H, scene, AT, J) {
     const a = -.40, p = at(W - .047, a, .032); disc('hips', p, a, .037); for (const [i, l] of [[-1, .30], [1, .38]]) { const q = at(W - .082, a + i * .06, .034); H.chains.push(new Chain(scene, J.hips, [q.x - AT.hips.x, q.y - AT.hips.y, q.z - AT.hips.z], 11, l, .0115, .0022, C.strip, { dir: [-.1, -1, .25], stiff: .3, soft: .3, g: 12, air: .7, wf: u => .8 + u * .45 })); }
     H.chains.push(new Chain(scene, J.hips, [p.x - AT.hips.x, p.y - AT.hips.y - .036, p.z - AT.hips.z + .004], 9, .20, .0036, .0036, M.gold, { stiff: .1, g: 14, air: .5, wf: u => u < .45 ? .55 : u < .56 ? 2.2 : 1.7 + u * .9 }));
   }
+  for (const c of H.chains.slice(-3)) { const step = c.step, over = [0, 1].map(() => ({ a: V(), b: V(), r: .138 })); c.step = (h, t, caps, wind) => { over.forEach((o, i) => { const l = H.caps.legs[i * 2]; o.a.copy(l.a); o.b.copy(l.b); }); step.call(c, h, t, [...caps, ...over], wind); }; } // 허리끈은 앞자락 위에 얹힌다
   for (const [s, x] of [['R', -1], ['L', 1]]) {
     const el = J['el' + s], y = -(AT.wrL.x - AT.elL.x) + .010; mesh(lathe([[.0335, y], [.0365, y + .004], [.0425, y + .085], [.0455, y + .135], [.043, y + .141]], 1.08, 30), C.belt, el); for (const [q, r] of [[y + .004, .0368], [y + .134, .0458], [y + .124, .0452]]) { const t = new THREE.TorusGeometry(r, q === y + .124 ? .0012 : .0022, 6, 34).rotateX(PI / 2); t.scale(1, 1, 1.08); mesh(t, M.gold, el, [0, q, 0]); } // 토시
     mesh(new THREE.OctahedronGeometry(.013).scale(.5, 1.7, 1), M.jade, el, [x * .0435, y + .085, 0]);
