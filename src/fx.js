@@ -50,6 +50,12 @@ export class FX {
     m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(o.thin ? new THREE.Vector3(pos.x + sin(yaw) * 2, pos.y, pos.z + cos(yaw) * 2) : pos, 4); return m;
   }
   ring(pos, size, life = .6, pal) { const m = this.spawn(this.geos.p ||= new THREE.PlaneGeometry(2, 2), this.rM, life, null, pal); m.position.copy(pos); m.position.y += .08; m.rotation.x = -PI / 2; m.scale.setScalar(size); return m; }
+  // 맞은 자리의 별빛: 끝이 바늘처럼 가는 긴 빛 둘, 붉은 충격면, 불티
+  spark(p, cam, size = 1) {
+    this.kM ||= new THREE.ShaderMaterial({ ...add, uniforms: colU(), vertexShader: UV, fragmentShader: `${HEAD}void main(){vec2 p=(u-.5)*2.;float g=1.-t,r=length(p),W=.030*g+.004;float a=max(1.-abs(p.x)/(.55+.45*t),0.),b=max(1.-abs(p.y)/(.30+.18*t),0.);
+      float s=a*a*smoothstep(W*a,0.,abs(p.y))+b*b*smoothstep(W*b*.8,0.,abs(p.x));float n=fb(vec2(atan(p.y,p.x)*2.5+sd,r*3.-t*2.));float k=smoothstep(.30+.25*t,.0,r)*smoothstep(.25,.7,n+.25*(1.-r))*g;vec3 c=mix(vec3(1.,.80,.52),A,.4)*s*2.6*g+(mix(C,B,.6)*k*1.1)+vec3(1.,.86,.66)*exp(-r*r*260.)*2.*g;gl_FragColor=vec4(c,1.);}` });
+    const m = this.spawn(this.geos.p ||= new THREE.PlaneGeometry(2, 2), this.kM, .13); m.position.copy(p); m.quaternion.copy(cam.quaternion); m.rotateZ(Math.random() * 1.2 - .6 + .5); m.scale.setScalar(size); this.burst(p, 20, 7, { g: 9, size: .055, life: .45 });
+  }
   beam(pos, yaw, len, life = .35, pitch = 0, w = 1.1) { for (const r of [0, PI / 2]) { const g = this.geos.b ||= new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).rotateY(-PI / 2).translate(0, 0, .5), m = this.spawn(g, this.bM, life); m.position.copy(pos); m.rotation.set(pitch, yaw, r, 'YXZ'); m.scale.set(w, w, len); } }
   p(pos, vel, life, size, col, o = {}) { const q = this.pt[this.pi = (this.pi + 1) % this.n]; Object.assign(q, { x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, l: life, L: life, s: size, c: col, g: o.g ?? 0, d: o.d ?? 2 }); }
   burst(pos, n, sp, o = {}) { const pal = o.pal || this.pal, v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() - .5, Math.random() - .35, Math.random() - .5).normalize().multiplyScalar(sp * (.3 + Math.random())); if (o.dir) v.addScaledVector(o.dir, sp * Math.random()); this.p(pos, v, (o.life || .5) * (.5 + Math.random()), (o.size || .13) * (.5 + Math.random()), [pal.A, pal.B, pal.C][(Math.random() * 3) | 0], { g: o.g ?? 5, d: 3 }); } }

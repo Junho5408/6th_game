@@ -36,12 +36,13 @@ export function patch(mat, o) {
       #endif
       vWp=(modelMatrix*wq).xyz;}`);
     if (o.vSkin) rep('vertexShader', '#include <skinning_vertex>', '#include <skinning_vertex>\n' + o.vSkin);
+    if (o.vEnd) rep('vertexShader', '#include <project_vertex>', '#include <project_vertex>\n' + o.vEnd);
     rep('fragmentShader', '#include <common>', '#include <common>\n' + u + 'varying vec3 vWp;varying vec2 vU;\n' + GLSL_NOISE + (o.fPars || ''));
     if (o.fColor) rep('fragmentShader', '#include <color_fragment>', '#include <color_fragment>\n' + o.fColor);
     if (o.noFlip) rep('fragmentShader', '#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
     if (o.fOut) rep('fragmentShader', '#include <opaque_fragment>', o.fOut + '\n#include <opaque_fragment>');
   };
-  const key = JSON.stringify([o.vPars, o.vNormal, o.vBegin, o.vSkin, o.fPars, o.fColor, o.noFlip, o.fOut]);
+  const key = JSON.stringify([o.vPars, o.vNormal, o.vBegin, o.vSkin, o.vEnd, o.fPars, o.fColor, o.noFlip, o.fOut]);
   mat.customProgramCacheKey = () => key;
   return mat;
 }
@@ -52,7 +53,7 @@ export function toon(color, o = {}) {
   const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, side: o.side ?? THREE.FrontSide, map: o.map || null });
   if (o.emissive) { m.emissive.set(o.emissive); m.emissiveIntensity = o.ei ?? 1; }
   return patch(m, {
-    uniforms: o.uniforms, vPars: o.vPars, vBegin: o.vBegin, vSkin: o.vSkin, fPars: o.fPars, fColor: o.fColor,
+    uniforms: o.uniforms, vPars: o.vPars, vBegin: o.vBegin, vSkin: o.vSkin, vEnd: o.vEnd, fPars: o.fPars, fColor: o.fColor,
     fOut: `${o.shade ? `{float sd=1.-clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))*.75+.002),0.,1.);outgoingLight+=diffuseColor.rgb*vec3(${o.shade})*sd;}` : ''}
       ${o.metal ? `{vec3 Rf=reflect(-normalize(vViewPosition),normalize(normal));float e=.22+smoothstep(-.25,.3,Rf.y)*.75+smoothstep(.5,.6,Rf.y)*(1.-smoothstep(.78,.9,Rf.y))*1.5;outgoingLight=diffuseColor.rgb*e+vec3(1.,.95,.85)*pow(max(Rf.y,0.),14.)*.7;}` : ''}
       float rimF=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.2);
