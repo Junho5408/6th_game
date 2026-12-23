@@ -49,6 +49,7 @@ h1{font:400 clamp(84px,19vh,170px)/.9 "Nanum Brush Script","Gowun Batang",serif}
 #panel{position:fixed;right:0;top:0;bottom:0;width:min(440px,52vw);background:var(--panel);padding:26px 28px;overflow:auto;touch-action:pan-y}
 #panel header{display:flex;justify-content:space-between;align-items:center}#panel h2{font:700 28px var(--serif)}#close{min-height:44px}
 #tabs{display:flex;gap:22px;margin:14px 0}#tabs button{min-height:44px;font:700 18px var(--serif);color:var(--dim);border-bottom:2px solid transparent}#tabs .on{color:var(--ink);border-color:var(--gold)}
+#feel{display:flex;align-items:center;gap:16px;margin:-4px 0 12px;font-size:15px;color:var(--dim)}#feel button{min-height:44px;font-size:15px;color:var(--dim)}#feel .on{color:var(--gold);font-weight:700}
 #items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #items button{padding:0 0 10px;background:rgba(246,239,230,.08);text-align:center;font:700 16px var(--serif)}#items .on{box-shadow:0 0 0 2px var(--gold)}#items small{display:block;font:400 13px "Noto Sans KR";color:var(--dim)}
 #items .pic{height:92px;display:grid;place-items:center;margin-bottom:8px}#items svg{height:76px;width:76px}

@@ -44,9 +44,9 @@ let pr = min(devicePixelRatio, touch ? 1.25 : 1.5), VW = 1, VH = 1;
 function resize() { VW = innerWidth || 1; VH = innerHeight || 1; renderer.setPixelRatio(pr); renderer.setSize(VW, VH, false); comp.setPixelRatio(pr); comp.setSize(VW, VH); cam.aspect = VW / VH; cam.fov = VW < VH ? 62 : 46; cam.updateProjectionMatrix(); grade.uniforms.asp.value = VW / VH; } addEventListener('resize', resize); resize();
 
 /* ---------- 상태 ---------- */
-const hero = { pos: V(0, 0, 41), vel: V(), vy: 0, yaw: PI, hp: 1, stam: 100, energy: 100, cdE: 0, cdQ: 0, ground: true, jumps: 0, phase: 0, speed: 0, clip: null, clipT: 0, combo: 0, comboT: 0, buf: 0, dashT: 0, dashCd: 0, inv: 0, hurtT: 0, armT: 0, flip: 0, dead: false, lean: 0, power: 0 };
+const hero = { pos: V(0, 0, 41), vel: V(), vy: 0, yaw: PI, hp: 1, stam: 100, energy: 100, cdE: 0, cdQ: 0, ground: true, jumps: 0, phase: 0, speed: 0, clip: null, clipT: 0, combo: 0, comboT: 0, buf: 0, dashT: 0, dashCd: 0, inv: 0, hurtT: 0, armT: 0, flip: 0, dead: false, lean: 0, power: 0, eb: 0 };
 const HOME = V(pathX(41), 0, 41); HOME.y = groundAt(HOME.x, HOME.z); hero.pos.copy(HOME);
-const G = window.game = { hero, scene, time: 0, enemies: [], lock: null, camYaw: PI, camPitch: .2, dist: 5.2, started: false, panel: false, stop: 0, slow: 0, shake: 0, kills: 0, bossK: 0, hits: 0, hitT: 0, shots: [], burst: null };
+const G = window.game = { hero, scene, time: 0, enemies: [], lock: null, camYaw: PI, camPitch: .2, dist: 5.2, started: false, panel: false, stop: 0, slow: 0, shake: 0, kick: 0, feel: 1, kills: 0, bossK: 0, hits: 0, hitT: 0, shots: [], burst: null };
 const ui = new UI(G), slot = (t, c = char) => 'ug.' + t + (c === CHARS[0] ? '' : '.' + c.id);
 function loadGear() { G.char = char; G.model = model; G.weapon = char.weapons.find(w => w.id === save(slot('w'))) || char.weapons[0]; G.armor = char.armors.find(a => a.id === save(slot('a'))) || char.armors[0]; G.hat = !!char.hat && save(slot('hat')) === '1'; model.wearHat?.(G.hat); } loadGear();
 function applyGear() { const o = G.stats; G.prevStats = o; G.stats = computeStats(G.weapon, G.armor); hero.hp = o ? hero.hp / o.hp * G.stats.hp : G.stats.hp; model.setGear(G.weapon, G.armor); fx.setPalette(G.weapon); ui.gear(); }
@@ -88,7 +88,10 @@ addEventListener('wheel', e => { if (G.started && !G.panel) G.dist = clamp(G.dis
 for (const [id, a, k] of [['bAtk', 'atk'], ['bDash', 'dash', 'tdash'], ['bJump', 'jump', 'tjump'], ['bE', 'e'], ['bQ', 'q']]) $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (k) K[k] = 1; if (id === 'bAtk') K.atk = e.pointerId; press(a); });
 $('bGear').onclick = () => press('gear'); // pointerdown으로 열면 뒤이은 click이 장비 항목을 눌러 버림
 $('close').onclick = () => setPanel(false);
-function setPanel(v) { if (hero.dead) return; G.panel = v; $('panel').hidden = !v; $('hud').classList.toggle('off', v); if (v) { G.prevStats = null; ui.drawPanel(); document.exitPointerLock?.(); hero.clip = null; G.lock = null; } else lockPtr(); }
+// 손맛: 타격 순간의 멈칫·흔들림·화각 세기
+const FEEL = [.45, 1, 1.7], setFeel = i => { G.feel = FEEL[i] ?? 1; store('ug.f', i); document.querySelectorAll('#feel button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-pressed', j === i); }); };
+document.querySelectorAll('#feel button').forEach((b, i) => b.onclick = () => setFeel(i)); setFeel(+(save('ug.f') ?? 1));
+function setPanel(v) { if (hero.dead) return; G.panel = v; if (v && G.fov) { G.kick = G.kickS = 0; cam.fov = G.fov; cam.updateProjectionMatrix(); } $('panel').hidden = !v; $('hud').classList.toggle('off', v); if (v) { G.prevStats = null; ui.drawPanel(); document.exitPointerLock?.(); hero.clip = null; G.lock = null; } else lockPtr(); }
 function setGlow(v) { bloom.enabled = v; $('glow').textContent = '빛 번짐 효과: ' + (v ? '켬' : '끔'); if (G.started) ui.toast('빛 번짐 효과 ' + (v ? '켬' : '끔'), 1); try { localStorage.setItem('ug.glow', v ? 1 : 0); } catch { } }
 $('glow').onclick = () => setGlow(!bloom.enabled); if (save('ug.glow') === '0') setGlow(false);
 $('go').onclick = () => { G.started = true; $('title').classList.add('gone'); $('hud').hidden = false; startAudio(); lockPtr(); G.camYaw = PI; G.camPitch = .16; setTimeout(() => ui.toast('길을 따라 문을 지나면 비무대가 나옵니다', 4.5), 900); setTimeout(() => import('./gildong.js').catch(() => 0).then(() => import('./taila.js')).then(() => import('./byeokha.js')).catch(() => 0), 3000); };
@@ -114,8 +117,9 @@ function doHit(h) {
 }
 const DUST = { A: new THREE.Color(.16, .11, .08), B: new THREE.Color(.1, .075, .06), C: new THREE.Color(.3, .13, .04) };
 const dust = (p, n) => fx.burst(p.clone().setY(groundAt(p.x, p.z) + .12), n, 2.6, { pal: DUST, size: .5, life: .6, g: -.3 });
-function skillE() { if (hero.cdE > 0 || hero.clip?.ult || hero.dashT > 0) return; hero.cdE = 6; startClip(char.id === 'gildong' ? 'clones' : 'skill', 14); if (char.id === 'gildong' || hero.clip.rift) hero.inv = max(hero.inv, .5); if (!hero.clip.rift) sfx('heavy'); }
-function skillQ() { if (hero.cdQ > 0 || hero.clip?.ult) return; if (hero.energy < 100) return ui.toast('내공이 부족합니다', 1); hero.energy = 0; hero.cdQ = 12; startClip(char.id === 'gildong' ? 'octo' : 'burst', 16); hero.inv = max(2.6, hero.clip.dur - .1); hero.vy = 0; sfx('charge'); ui.skill(...char.q); G.shotCam = 1.5; }
+function skillE() { if (hero.cdE > 0 || hero.clip?.ult) return; if (hero.dashT > 0) { hero.eb = .3; return; } hero.eb = 0; // 회피 중에 누르면 끝나는 대로 나간다
+  hero.cdE = 6; startClip(char.id === 'gildong' ? 'clones' : 'skill', 14); if (char.id === 'gildong' || hero.clip.rift) hero.inv = max(hero.inv, .5); if (!hero.clip.rift) sfx('heavy'); }
+function skillQ() { if (hero.cdQ > 0 || hero.clip?.ult) return; if (hero.energy < 100) return ui.toast('내공이 부족합니다', 1); hero.energy = 0; hero.cdQ = 12; hero.dashT = 0; startClip(char.id === 'gildong' ? 'octo' : 'burst', 16); hero.inv = max(2.6, hero.clip.dur - .1); hero.vy = 0; sfx('charge'); ui.skill(...char.q); G.shotCam = 1.5; }
 // 분신 하나가 from에서 to로 달려가며 스치는 적을 벤다
 function sendClone(from, to, life, mult, force, slash = true) {
   const yaw = atan2(to.x - from.x, to.z - from.z), d = dirOf(yaw), s = { from, to, t: 0, life, d, hit: new Set(), mult, force, cut: !slash, yaw };
@@ -168,10 +172,10 @@ G.enemyStrike = e => {
 const bA = V(), bB = V(), look = V(0, 1.3, 38), camP = V(4, 2, 46), focus = V();
 function step(dt) {
   const h = hero, S = G.stats; G.time += dt; uTime.value += dt;
-  for (const k of ['cdE', 'cdQ', 'comboT', 'buf', 'dashCd', 'inv', 'hurtT', 'armT']) h[k] = max(0, h[k] - dt); if ((G.hitT -= dt) < 0 && G.hits) { G.hits = 0; ui.setCombo(0); }
+  for (const k of ['cdE', 'cdQ', 'comboT', 'buf', 'dashCd', 'inv', 'hurtT', 'armT', 'eb']) h[k] = max(0, h[k] - dt); if ((G.hitT -= dt) < 0 && G.hits) { G.hits = 0; ui.setCombo(0); }
   let mode = 'ground', acc = 14, want = V(); const m = G.started && !G.panel && !h.dead && h.hurtT <= 0 ? moveDir() : null; let glide = false;
   if (K.atk && ptrDown && h.buf <= 0) h.buf = .1;
-  if (h.buf > 0 && h.dashT <= 0 && h.hurtT <= 0 && (!h.clip || h.clipT > h.clip.cancel)) attack();
+  if (h.buf > 0 && h.dashT <= 0 && h.hurtT <= 0 && (!h.clip || h.clipT > (h.clip.quick ?? h.clip.cancel))) attack(); if (h.eb > 0 && h.dashT <= 0) skillE();
   if (h.clip) {
     const c = h.clip; h.clipT += dt; (c.hits || []).forEach((x, i) => { if (i >= h.done && h.clipT >= x.t) { h.done = i + 1; doHit(x); } }); if (c.cast && !h.cast && h.clipT >= c.cast) { h.cast = true; cast(); }
     if (c.move && h.clipT > c.move[0] && h.clipT < c.move[1]) { const e = h.target, dd = e && !e.dead ? hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z) - 1.25 : 9; if (dd > 0) want = dirOf(h.yaw).multiplyScalar(min(c.move[2], e ? max(3, dd * 9) : c.move[2])); acc = 60; } else acc = 18;
@@ -213,8 +217,8 @@ function camera(dt) {
   G.cd = damp(G.cd ?? dist, dist + smooth(6.5, 9.5, h.speed) * .9, 5, dt); G.cp = damp(G.cp ?? pitch, pitch, h.clip?.ult ? 6 : 26, dt);
   focus.copy(G.focus || h.pos); focus.y += 1.38 + (h.clip?.ult ? .6 : 0); look.x = damp(look.x, focus.x, 16, dt); look.z = damp(look.z, focus.z, 16, dt); look.y = damp(look.y, focus.y, 9, dt);
   const cp = cos(G.cp), d = V(sin(G.camYaw) * cp, -sin(G.cp), cos(G.camYaw) * cp); let L = G.cd; for (let i = 1; i <= 10; i++) { const q = look.clone().addScaledVector(d, -G.cd * i / 10); if (q.y < groundAt(q.x, q.z) + .22) { L = max(.9, G.cd * (i - 1) / 10 + .15); break; } }
-  camP.copy(look).addScaledVector(d, -L); camP.y = max(camP.y, groundAt(camP.x, camP.z) + .24); cam.position.copy(camP); if (G.shake > 0) { const k = G.shake * .5; cam.position.add(V((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)); G.shake = max(0, G.shake - dt * .75); }
-  cam.lookAt(look); cam.fov = damp(cam.fov, (VW < VH ? 62 : 46) + smooth(6.5, 9.5, h.speed) * 7, 5, dt); cam.updateProjectionMatrix();
+  camP.copy(look).addScaledVector(d, -L); camP.y = max(camP.y, groundAt(camP.x, camP.z) + .24); cam.position.copy(camP); if (G.shake > 0) { const k = G.shake * .5 * G.feel; cam.position.add(V((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)); G.shake = max(0, G.shake - dt * .75); }
+  cam.lookAt(look); G.fov = damp(G.fov ?? cam.fov, (VW < VH ? 62 : 46) + smooth(6.5, 9.5, h.speed) * 7, 5, dt); G.kick = damp(G.kick, 0, 7, dt); G.kickS = damp(G.kickS || 0, G.kick, 28, dt); cam.fov = G.fov + G.kickS * G.feel; cam.updateProjectionMatrix();
 }
 function draw() {
   cam.updateMatrixWorld(); W.sky.position.copy(cam.position); const f = V(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize(); W.grassU.uC.value.copy(cam.position).addScaledVector(f, 13); W.grassU.uP.value.copy(hero.pos);
@@ -228,7 +232,7 @@ function frame(now) {
   if (raw < 200) { ft = lerp(ft, raw, .04); if (++ftN > 100) { const o = pr, mx = min(devicePixelRatio, 1.5); if (ft > 24) pr = max(.55, pr * .85); else if (ft < 14 && pr < mx) pr = min(mx, pr * 1.08); if (abs(pr - o) > .02) resize(); ftN = 0; } } // 느린 기기에서는 해상도를 자동으로 낮춤
   tick(dt); draw();
 }
-function tick(dt) { let g = dt; if (G.stop > 0) { G.stop -= dt; g = dt * .06; } else if (G.slow > 0) { G.slow -= dt; g = dt * .3; } step(g); camera(dt); fx.update(g, VH * pr); if (G.started) ui.update(dt, cam, VW, VH); }
+function tick(dt) { let g = dt; if (G.stop > 0) { G.stop -= dt / G.feel; g = dt * .06; } else if (G.slow > 0) { G.slow -= dt; g = dt * .3; } step(g); camera(dt); fx.update(g, VH * pr); if (G.started) ui.update(dt, cam, VW, VH); }
 Object.assign(G, { comp, grade, tick, draw, press, K, cam, fx, model, setPanel, ui, renderer });
 model.setArmed(false); model.resetPhysics(); for (let i = 0; i < 40; i++) step(1 / 60); draw(); requestAnimationFrame(frame);
 $('go').disabled = false; $('go').textContent = '강호로 나서기';

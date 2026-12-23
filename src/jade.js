@@ -11,7 +11,7 @@ const sheathe = { spine: [.1, .2, 0], chest: [.04, .2, 0], head: [.12, -.3, 0], 
 const calm = { ...sheathe, spine: [.02, .06, 0], chest: [0, .06, 0], head: [.1, -.1, 0], shR: [-.36, .66, 0], elR: [-1.15, 0, 0], wrR: [-.3, 0, 0], hpR: [-.16, 0, 0], knR: [.2, 0, 0], hpL: [.1, 0, 0], knL: [.14, 0, 0], off: [0, -.015, 0] };
 const PASS = .15, RUN = .8, CAST = .45, SNAP = 2.1; // 숲이 솟은 뒤: 엇갈려 베기 시작, 한 번에 걸리는 시간, 납도
 export const JADE_CLIPS = {
-  skill: { rift: 1, calm: 1, reach: 9.5, trail: .5, dur: 1.3, cancel: .88, cast: .28, sheath: t => t < .27 || t >= .8, keys: [[0, sheathe], [.16, crouch], [.27, { ...crouch, off: [0, -.35, -.05] }], [.34, drawn], [.56, drawn], [.78, sheathe], [1.3, calm]] },
+  skill: { rift: 1, calm: 1, reach: 9.5, trail: .4, dur: 1.2, cancel: .8, quick: .5, cast: .18, sheath: t => t < .17 || t >= .67, keys: [[0, sheathe], [.09, crouch], [.17, { ...crouch, off: [0, -.36, -.06] }], [.24, drawn], [.45, drawn], [.65, sheathe], [1.2, calm]] },
   burst: { grove: 1, calm: 1, ult: 1, near: .42, dur: 3.2, cancel: 2.8, cast: CAST, sheath: t => t >= CAST + SNAP, keys: [[0, K('a3', 0)], [.3, K('a3', 1)], [.42, K('a3', 2)], [1.0, K('a3', 3)], [1.16, crouch], ...Array.from({ length: 5 }, (_, i) => [CAST + RUN + PASS * (i + .5), i % 2 ? K('a2', 1) : K('a1', 1)]), [2.06, drawn], [2.28, drawn], [2.52, sheathe], [3.2, calm]] },
 };
 
@@ -44,17 +44,18 @@ export function jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts, gro
 
   function rift() { // 벽하참
     const d = dirOf(hero.yaw), t = hero.target, D = t && !t.dead ? hypot(t.pos.x - hero.pos.x, t.pos.z - hero.pos.z) : 0, from = hero.pos.clone(), to = clear(from, from.clone().addScaledVector(d, D && D < 9.5 ? min(10, max(4.5, D + 2.6)) : 6.5));
-    hero.inv = max(hero.inv, .55); sfx('draw'); rifts.push({ t: 0, from, to, d, yaw: hero.yaw, hit: [], moving: true, air: !hero.ground, n: 0, g: 0 }); dust(from, 16); fx.ring(from, 1.7, .4); G.shake = max(G.shake, .08);
+    hero.inv = max(hero.inv, .55); sfx('draw'); rifts.push({ t: 0, from, to, d, yaw: hero.yaw, hit: [], moving: true, air: !hero.ground, n: 0, g: 0 }); dust(from, 16); fx.ring(from, 1.7, .4); G.shake = max(G.shake, .08); G.kick = 9;
   }
   function runRift(s, dt) {
     s.t += dt; const L = s.from.distanceTo(s.to), y = s.air ? s.from.y : 0;
     if (s.moving) {
       const u = min(1, s.t / .1), k = 1 - (1 - u) * (1 - u); put(T.copy(s.from).lerp(s.to, k), s.air); if ((s.g -= dt) <= 0) { s.g = .024; fx.ghost(ghosts()); }
       if (u >= 1) { s.moving = false; const c = V(s.from.x, (s.air ? y : s.from.y) + 1.05, s.from.z); fx.beam(c, s.yaw, L + .6, .5, -atan2((s.air ? 0 : s.to.y - s.from.y), max(L, .1)), .3); fx.slash(c.clone().addScaledVector(s.d, L * .55), s.yaw, { roll: .12, arc: 3.3, size: 1.2, life: .4 }); dust(s.to, 14);
-        for (const e of G.enemies) if (!e.dead && near(s.from, s.to, e.pos) < 1.55 && abs(e.pos.y - hero.pos.y) < 2.6) { s.hit.push(e); strike(e, .5, 0, s.d); if (!e.dead) hold(e, .75); } }
+        for (const e of G.enemies) if (!e.dead && near(s.from, s.to, e.pos) < 1.55 && abs(e.pos.y - hero.pos.y) < 2.6) { s.hit.push(e); strike(e, .5, 0, s.d); if (!e.dead) hold(e, .75); } if (s.hit.length) { G.stop = max(G.stop, .07); G.shake = max(G.shake, .14); } }
     } else { // 납도에 맞춰 길을 따라 베인 자국이 피어난다
-      const at = s.t - .5; while (s.n < 6 && at > s.n * .05) { const i = s.n++; if (!i) { fx.flash(s.to, 8); } const p = s.from.clone().lerp(s.to, (i + .5) / 6); p.y = (s.air ? y : groundAt(p.x, p.z)) + rnd(.7, 1.5); line(p, rnd(2.0, 3.2), s.yaw + rnd(-1.4, 1.4), rnd(-.9, .9), .09, .2); fx.burst(p, 5, 2.6, { g: .5, life: .45 }); }
-      [.02, .1, .18].forEach((q, i) => { if (at > q && (s.m || 0) === i) { s.m = i + 1; for (const e of s.hit) { if (e.dead) continue; const c = e.pos.clone().setY(e.pos.y + 1.1 * e.scale); for (let j = 0; j < 1 + i; j++) line(c, rnd(3, 4.4), rnd(0, PI * 2), rnd(-1.1, 1.1), .13, .22); if (i === 2) { fx.ring(e.pos, 2.6, .5); fx.burst(c, 34, 6, { g: 1, life: .7 }); } strike(e, [.8, .8, 1.5][i], i === 2 ? 7 : 0, s.d); } } });
+      if (!s.click && s.t > .47) { s.click = true; G.kick = -4; if (hero.clip?.rift) sfx('sheath'); }
+      const at = s.t - .54; while (s.n < 6 && at > s.n * .05) { const i = s.n++; if (!i) { fx.flash(s.to, 8); } const p = s.from.clone().lerp(s.to, (i + .5) / 6); p.y = (s.air ? y : groundAt(p.x, p.z)) + rnd(.7, 1.5); line(p, rnd(2.0, 3.2), s.yaw + rnd(-1.4, 1.4), rnd(-.9, .9), .09, .2); fx.burst(p, 5, 2.6, { g: .5, life: .45 }); }
+      [0, .07, .15].forEach((q, i) => { if (at > q && (s.m || 0) === i) { s.m = i + 1; for (const e of s.hit) { if (e.dead) continue; const c = e.pos.clone().setY(e.pos.y + 1.1 * e.scale); for (let j = 0; j < 1 + i; j++) line(c, rnd(3, 4.4), rnd(0, PI * 2), rnd(-1.1, 1.1), .13, .22); if (i === 2) { fx.ring(e.pos, 2.6, .5); fx.burst(c, 34, 6, { g: 1, life: .7 }); } strike(e, [.7, .7, 1.7][i], i === 2 ? 8 : 0, s.d); } if (i === 2 && s.hit.length) { sfx('cut'); G.stop = max(G.stop, .12); G.shake = max(G.shake, .3); G.kick = 5; } } });
     }
     return s.t < 1.1;
   }
@@ -63,7 +64,7 @@ export function jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts, gro
     const t = hero.target, d = dirOf(hero.yaw), c = t && !t.dead ? t.pos.clone() : clear(hero.pos, hero.pos.clone().addScaledVector(d, 5)); c.y = groundAt(c.x, c.z); for (const k of 'ABC') U[k].value.copy(fx.pal[k]);
     const a0 = atan2(hero.pos.x - c.x, hero.pos.z - c.z), P = Array.from({ length: 6 }, (_, i) => clear(c, V(c.x + sin(a0 + i * PI * .8) * 5, 0, c.z + cos(a0 + i * PI * .8) * 5))); P[0] = hero.pos.clone();
     const b = []; for (const [n, r, h] of [[7, 1.35, 1.9], [13, 2.8, 2.5], [20, 4.3, 3.1]]) for (let i = 0; i < n; i++) { const a = a0 + i / n * PI * 2 + rnd(-.12, .12), R = r + rnd(-.35, .35), x = c.x + sin(a) * R, z = c.z + cos(a) * R, H = h * rnd(.75, 1.25); b.push({ p: V(x, groundAt(x, z), z), q: new THREE.Quaternion().setFromAxisAngle(V(cos(a), 0, -sin(a)), rnd(-.05, .28)).multiply(Q.setFromAxisAngle(UP, rnd(0, PI))), H, at: .03 + r * .12 + i / n * .16, up: false }); }
-    b.length = min(b.length, N); grove = { t: 0, c, P, b, w: 0, pass: -1, g: 0 }; G.focus = null; sfx('sprout'); fx.ring(hero.pos, 3.2, .7); fx.ring(c, 6, .9); dust(hero.pos, 24); G.shake = max(G.shake, .22);
+    b.length = min(b.length, N); grove = { t: 0, c, P, b, w: 0, pass: -1, g: 0 }; G.focus = null; sfx('sprout'); fx.ring(hero.pos, 3.2, .7); fx.ring(c, 6, .9); dust(hero.pos, 24); G.shake = max(G.shake, .22); G.kick = 6;
     b.forEach((o, i) => { wood.setMatrixAt(i, M.compose(o.p, o.q, S.setScalar(o.H))); wk.setXY(i, 0, 0); }); wood.instanceMatrix.needsUpdate = wk.needsUpdate = true; wood.count = b.length;
   }
   const around = (r, f) => { for (const e of G.enemies) if (!e.dead && hypot(e.pos.x - grove.c.x, e.pos.z - grove.c.z) < r) f(e); };
@@ -76,14 +77,15 @@ export function jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts, gro
     const n = Math.floor((t - RUN) / PASS), k = (t - RUN) / PASS - n;
     if (n >= 0 && n < 5) {
       const a = o.P[n], b = o.P[n + 1]; hero.ground = true; hero.vy = 0; hero.yaw = atan2(b.x - a.x, b.z - a.z); put(T.copy(a).lerp(b, 1 - (1 - k) ** 2)); if ((o.g -= dt) <= 0) { o.g = .03; fx.ghost(ghosts()); }
-      if (o.pass < n) { o.pass = n; const c = a.clone().setY(a.y + 1.1), L = hypot(b.x - a.x, b.z - a.z); fx.beam(c, hero.yaw, L, .42, -atan2(b.y - a.y, L), .34); fx.slash(o.c.clone().setY(o.c.y + 1.15), hero.yaw, { roll: n % 2 ? .7 : -.6, arc: 3.3, size: 1.5, life: .38, flip: n % 2 }); sfx('swing'); G.shake = max(G.shake, .09); around(4.6, e => strike(e, .5, 0, V())); }
+      if (o.pass < n) { o.pass = n; const c = a.clone().setY(a.y + 1.1), L = hypot(b.x - a.x, b.z - a.z); fx.beam(c, hero.yaw, L, .42, -atan2(b.y - a.y, L), .34); fx.slash(o.c.clone().setY(o.c.y + 1.15), hero.yaw, { roll: n % 2 ? .7 : -.6, arc: 3.3, size: 1.5, life: .38, flip: n % 2 }); sfx('swing'); sfx('pass' + n); G.shake = max(G.shake, .09); around(4.6, e => strike(e, .5, 0, V())); }
     } else if (n >= 5 && !o.end) { o.end = true; put(o.P[5]); hero.yaw = atan2(o.P[5].x - o.c.x, o.P[5].z - o.c.z); dust(hero.pos, 12); } // 숲을 등지고 선다
+    if (!o.click && t > SNAP - .11) { o.click = true; sfx('sheath'); G.kick = -6; }
     if (t > SNAP) shatter();
   }
   function shatter() {
-    const { c, b } = grove; wood.count = 0; sfx('sheath'); sfx('glass'); sfx('boom'); fx.ring(c, 7, .9); fx.ring(c, 4.2, .6); fx.burst(c.clone().setY(c.y + 1), 120, 10, { g: 2, life: .9, size: .18 }); dust(c, 40); for (let i = 0; i < 7; i++) line(c.clone().setY(c.y + rnd(.7, 1.7)), rnd(7, 10), i * PI / 7 + rnd(-.1, .1), rnd(-.3, .3), .28, .45); G.shake = .42; G.stop = .09; fx.flash(c.clone().setY(c.y + 1.6), 55);
+    const { c, b } = grove; wood.count = 0; sfx('glass'); sfx('boom'); fx.ring(c, 7, .9); fx.ring(c, 4.2, .6); fx.burst(c.clone().setY(c.y + 1), 120, 10, { g: 2, life: .9, size: .18 }); dust(c, 40); for (let i = 0; i < 7; i++) line(c.clone().setY(c.y + rnd(.7, 1.7)), rnd(7, 10), i * PI / 7 + rnd(-.1, .1), rnd(-.3, .3), .28, .45); G.shake = .5; G.kick = 9; fx.flash(c.clone().setY(c.y + 1.6), 55);
     bits = []; b.forEach(o => { for (let j = 0; j < 5; j++) { const p = V(0, o.H * (j + .5) / 5, 0).applyQuaternion(o.q).add(o.p), v = p.clone().sub(c).setY(0).normalize().multiplyScalar(rnd(1.5, 6.5)); v.y = rnd(1.5, 6.5); bits.push({ p, v, q: new THREE.Quaternion().random(), ax: V().randomDirection(), w: rnd(4, 14), s: rnd(.12, .34), t: 0, L: rnd(.8, 1.4) }); } }); bits.length = min(bits.length, SN); ck.needsUpdate = true;
-    around(6.4, e => strike(e, 4, 11, V(e.pos.x - c.x, 0, e.pos.z - c.z).normalize())); grove = null;
+    around(6.4, e => strike(e, 4, 11, V(e.pos.x - c.x, 0, e.pos.z - c.z).normalize())); G.stop = .15; G.slow = max(G.slow, .32); grove = null;
   }
   function runBits(dt) { bits = bits.filter(o => (o.t += dt) < o.L); bits.forEach((o, i) => { o.v.y -= 11 * dt; o.p.addScaledVector(o.v, dt); const g = groundAt(o.p.x, o.p.z) + .03; if (o.p.y < g) { o.p.y = g; o.v.y *= -.35; o.v.x *= .6; o.v.z *= .6; o.w *= .5; } o.q.multiply(Q.setFromAxisAngle(o.ax, o.w * dt)); chips.setMatrixAt(i, M.compose(o.p, o.q, S.set(.55, 1.2, 1).multiplyScalar(o.s * (1 - smooth(.6, 1, o.t / o.L))))); }); chips.count = bits.length; chips.instanceMatrix.needsUpdate = true; }
 
