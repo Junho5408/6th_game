@@ -16,13 +16,13 @@ export const WEAPONS = [
 export const ARMORS = [
   { id: 'heugun', name: '흑운포', hanja: '黑雲袍', stars: 4, hp: 300, def: 40, speed: 1.0,
     desc: '먹구름을 두른 듯한 검은 도포. 옷자락에 기운이 흐른다.', passive: '균형 잡힌 방어',
-    robe: 0x343c6b, inner: 0xe9e6ee, trim: 0x8fa6d8, sash: 0x3a4a92, hem: 0x3f7bff, hem2: 0x9440ff, plate: false },
+    robe: 0x343c6b, inner: 0xe9e6ee, trim: 0x9db0de, sash: 0x3a4a92, under: 0x8d9ac6, mantle: 0x1c2146, pants: 0x262a45, hem: 0x3f7bff, hem2: 0x9440ff, plate: false },
   { id: 'baekhak', name: '백학의', hanja: '白鶴衣', stars: 4, hp: 120, def: 18, speed: 1.14,
     desc: '학의 깃처럼 가벼운 흰 도포. 경공에 능한 이가 즐겨 입는다.', passive: '이동 속도 +14%',
-    robe: 0xe8e6ea, inner: 0x9e2a38, trim: 0xb03a46, sash: 0x9e2a38, hem: 0xff5c6e, hem2: 0xffb27a, plate: false },
+    robe: 0xaaa6b4, inner: 0x9e2a38, trim: 0xc99a4e, sash: 0x9e2a38, under: 0xb7404c, mantle: 0x8a2230, pants: 0x4a3b46, hem: 0xff5c6e, hem2: 0xffb27a, plate: false },
   { id: 'jeokryong', name: '적룡갑', hanja: '赤龍甲', stars: 5, hp: 720, def: 95, speed: 0.95,
     desc: '용린을 엮어 어깨를 두른 전포. 무겁지만 든든하다.', passive: '생명력과 방어력이 크다',
-    robe: 0x5e1722, inner: 0x1c1a22, trim: 0xd8a24a, sash: 0x2a2028, hem: 0xff9a2e, hem2: 0xff3b1f, plate: true },
+    robe: 0x5e1722, inner: 0x1c1a22, trim: 0xd8a24a, sash: 0x2a2028, under: 0x2b2530, mantle: 0x241d26, pants: 0x1d1820, hem: 0xff9a2e, hem2: 0xff3b1f, plate: true },
 ];
 
 export function computeStats(w, a) {

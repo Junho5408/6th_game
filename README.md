@@ -28,7 +28,8 @@ python3 -m http.server 8000
 ## 구조
 
 - `src/data.js` 무기·방어구·능력치
-- `src/hero.js` 캐릭터 모델, 자세·공격 동작, 옷자락·머리카락 물리
+- `src/hero.js` 캐릭터 조립, 자세·공격 동작, 옷자락·소매·머리카락 물리
+- `src/look.js` 얼굴 표정, 머리 모양, 손, 자수 무늬
 - `src/world.js` 지형, 풀, 나무, 건물, 하늘
 - `src/fx.js` 검기·입자·잔상 / `src/enemy.js` 적 / `src/audio.js` 효과음
 - `src/ui.js` HUD·장비창 / `src/main.js` 입력, 전투, 카메라, 후처리

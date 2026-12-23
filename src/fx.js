@@ -47,7 +47,7 @@ export class FX {
   flash(p, k = 30) { this.light.position.copy(p); this.lp = k; }
   slash(pos, yaw, o = {}) {
     const arc = o.arc || 3, g = this.geos[arc] ||= arcGeo(arc), m = this.spawn(g, this.sM, o.life || .42, null, o.pal);
-    m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(pos, 8); return m;
+    m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(pos, 4); return m;
   }
   ring(pos, size, life = .6, pal) { const m = this.spawn(this.geos.p ||= new THREE.PlaneGeometry(2, 2), this.rM, life, null, pal); m.position.copy(pos); m.position.y += .08; m.rotation.x = -PI / 2; m.scale.setScalar(size); return m; }
   beam(pos, yaw, len, life = .35, pitch = 0) { for (const r of [0, PI / 2]) { const g = this.geos.b ||= new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).rotateY(-PI / 2).translate(0, 0, .5), m = this.spawn(g, this.bM, life); m.position.copy(pos); m.rotation.set(pitch, yaw, r, 'YXZ'); m.scale.set(1.1, 1.1, len); } }

@@ -51,22 +51,25 @@ export function toon(color, o = {}) {
   const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, side: o.side ?? THREE.FrontSide, map: o.map || null });
   if (o.emissive) { m.emissive.set(o.emissive); m.emissiveIntensity = o.ei ?? 1; }
   return patch(m, {
-    uniforms: o.uniforms, fPars: o.fPars,
-    fOut: `float rimF=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.2);
+    uniforms: o.uniforms, fPars: o.fPars, fColor: o.fColor,
+    fOut: `${o.shade ? `{float sd=1.-clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))*.75+.002),0.,1.);outgoingLight+=diffuseColor.rgb*vec3(${o.shade})*sd;}` : ''}
+      ${o.metal ? `{vec3 Rf=reflect(-normalize(vViewPosition),normalize(normal));float e=.22+smoothstep(-.25,.3,Rf.y)*.75+smoothstep(.5,.6,Rf.y)*(1.-smoothstep(.78,.9,Rf.y))*1.5;outgoingLight=diffuseColor.rgb*e+vec3(1.,.95,.85)*pow(max(Rf.y,0.),14.)*.7;}` : ''}
+      float rimF=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.2);
       outgoingLight+=rimF*vec3(1.,.82,.74)*${(o.rim ?? .3).toFixed(2)};
       ${o.gloss ? `float gl=dot(normalize(normal),normalize(vec3(-.15,.72,.62)));outgoingLight+=smoothstep(.93,.985,gl)*vec3(.22,.3,.55)*${o.gloss.toFixed(2)};` : ''}
       ${o.fOut || ''}`,
   });
 }
-const outMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide, uniforms: { w: { value: .0032 } },
+// 외곽선은 검정이 아니라 재질색을 어둡게 한 색 (color 객체를 공유해 장비 교체에도 따라감)
+const outMat = col => new THREE.ShaderMaterial({
+  side: THREE.BackSide, uniforms: { w: { value: .0026 }, col: { value: col } },
   vertexShader: `uniform float w;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);p.xyz+=n*w*clamp(-p.z*.42,.6,3.);gl_Position=projectionMatrix*p;}`,
-  fragmentShader: `void main(){gl_FragColor=vec4(.018,.014,.03,1.);}`,
+  fragmentShader: `uniform vec3 col;void main(){gl_FragColor=vec4(col*vec3(.17,.1,.13)+vec3(.007,.005,.012),1.);}`,
 });
 export function mesh(geo, mat, parent, pos, outline = true) {
   const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
   if (pos) m.position.set(...pos);
-  if (outline) { const o = new THREE.Mesh(geo, outMat); o.userData.outline = true; o.frustumCulled = false; m.add(o); }
+  if (outline) { const o = new THREE.Mesh(outline.isBufferGeometry ? outline : geo, mat.userData.out ||= outMat(mat.color)); o.userData.outline = true; o.frustumCulled = false; m.add(o); }
   parent?.add(m); return m;
 }
 // 회전체: profile = [[반지름, y], ...] (y 오름차순)
@@ -75,6 +78,10 @@ export function lathe(profile, sz = 1, seg = 20) {
   if (sz !== 1) { g.scale(1, 1, sz); g.computeVertexNormals(); } return g;
 }
 
+// 이음매(첫 열 = 끝 열) 법선까지 맞춘 법선 계산
+export function smoothNormals(geo, cols) {
+  geo.computeVertexNormals(); const a = geo.attributes.normal; for (let i = 0; i < a.count; i += cols) { const j = i + cols - 1; let x = a.getX(i) + a.getX(j), y = a.getY(i) + a.getY(j), z = a.getZ(i) + a.getZ(j); const l = hypot(x, y, z) || 1; a.setXYZ(i, x / l, y / l, z / l); a.setXYZ(j, x / l, y / l, z / l); } a.needsUpdate = true; return geo;
+}
 // 점들을 따라 타원 단면을 훑어 만드는 형상 (머리카락, 띠, 나무줄기 공용)
 const T = V(), S = V(), N = V();
 export class Sweep {
