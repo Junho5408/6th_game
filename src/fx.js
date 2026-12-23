@@ -46,8 +46,8 @@ export class FX {
   spawn(geo, base, life, upd, pal) { const m = base.clone(); m.uniforms.sd.value = Math.random() * 50; this.paint(m, pal); const o = new THREE.Mesh(geo, m); o.frustumCulled = false; this.scene.add(o); const e = { o, m, life, t: 0, upd }; this.live.push(e); return o; }
   flash(p, k = 30) { this.light.position.copy(p); this.lp = k; }
   slash(pos, yaw, o = {}) {
-    const arc = o.arc || 3, g = this.geos[arc + (o.thin ? 't' : '')] ||= arcGeo(arc, o.thin), m = this.spawn(g, o.thin ? this.sT ||= (() => { const m = this.sM.clone(); m.fragmentShader = m.fragmentShader.replace('gl_FragColor=', 'c+=vec3(1.,.86,.62)*smoothstep(.10,.0,abs(u.y-.84))*fr*tl*w*(1.-t)*2.2;c*=1.35;gl_FragColor='); return m; })() : this.sM, o.life || .42, null, o.pal);
-    m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(o.thin ? new THREE.Vector3(pos.x + sin(yaw) * 2, pos.y, pos.z + cos(yaw) * 2) : pos, 4); return m;
+    const arc = o.arc || 3, g = this.geos[arc + (o.thin ? 't' : '')] ||= arcGeo(arc, o.thin), m = this.spawn(g, o.thin ? this.sT ||= (() => { const m = this.sM.clone(); m.fragmentShader = m.fragmentShader.replace('gl_FragColor=', 'c+=vec3(1.,.86,.62)*smoothstep(.10,.0,abs(u.y-.84))*fr*tl*w*(1.-t)*3.4;c+=B*smoothstep(.22,.02,abs(u.y-.80))*fr*tl*w*(1.-t)*1.1;c*=1.5*(1.-t*t);gl_FragColor='); return m; })() : this.sM, o.life || (o.thin ? .27 : .42), null, o.pal);
+    m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(o.thin ? new THREE.Vector3(pos.x + sin(yaw) * 2, pos.y, pos.z + cos(yaw) * 2) : pos, o.thin ? 1.8 : 4); return m;
   }
   ring(pos, size, life = .6, pal) { const m = this.spawn(this.geos.p ||= new THREE.PlaneGeometry(2, 2), this.rM, life, null, pal); m.position.copy(pos); m.position.y += .08; m.rotation.x = -PI / 2; m.scale.setScalar(size); return m; }
   // 맞은 자리의 별빛: 끝이 바늘처럼 가는 긴 빛 둘, 붉은 충격면, 불티

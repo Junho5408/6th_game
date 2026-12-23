@@ -45,7 +45,7 @@ class Hand:
         if pipe and h.pipe is not None: body = np.minimum(body, np.linalg.norm(q[:, :2] - h.pipe, axis=1) - .0074)
         return body
     def bake(h, step=.00055, tris=15000, N=1024):  # 미리보기는 step=.0009, N=512
-        lo, hi = A(-.026, -.066, -.044), A(.150, .024, .070); g = [np.arange(a, b, step * 4) for a, b in zip(lo, hi)]; P = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3); c = h.sdf(P).reshape([len(k) for k in g]); near = np.abs(c) < step * 9
+        lo, hi = A(-.026, -.066, -.044), A(.172, .026, .072); g = [np.arange(a, b, step * 4) for a, b in zip(lo, hi)]; P = np.stack(np.meshgrid(*g, indexing='ij'), -1).reshape(-1, 3); c = h.sdf(P).reshape([len(k) for k in g]); near = np.abs(c) < step * 9
         f = nd.zoom(c, 4, order=1, grid_mode=False) if 0 else np.kron(c, np.ones((4, 4, 4))); mk = np.kron(near, np.ones((4, 4, 4), bool)); ij = np.argwhere(mk); f[mk] = np.concatenate([h.sdf(lo + q * step) for q in np.array_split(ij, max(len(ij) // 200000, 1))]); v, F, _, _ = measure.marching_cubes(f, 0); v = v * step + lo
         v, F = fast_simplification.simplify(v.astype('f4'), F.astype('i4'), target_count=tris, agg=3); v = v.astype(float); F = F[v[F][..., 0].max(1) > -.0235]; cc = trimesh.graph.connected_components(np.vstack([F[:, :2], F[:, 1:]])); F = F[np.isin(F, max(cc, key=len)).all(1)]
         def grad(q, e=.0003, **k): return np.stack([h.sdf(q + A(*(e * np.eye(3)[a])), **k) - h.sdf(q - A(*(e * np.eye(3)[a])), **k) for a in range(3)], 1)
