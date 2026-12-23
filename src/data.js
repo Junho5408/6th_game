@@ -36,3 +36,28 @@ export function rollDamage(stats, mult, rnd = Math.random) {
   return { crit, value: Math.round(stats.atk * mult * (crit ? 1 + stats.cd : 1) * (0.93 + rnd() * 0.14)) };
 }
 export const damageTaken = (raw, stats) => Math.round(raw * 200 / (200 + stats.def));
+
+// 홍길동: 환도 두 자루와 무복 세 벌
+const HWANDO = [
+  { id: 'hwalbin', name: '활빈도', hanja: '活貧刀', stars: 5, atk: 98, cr: 0.16, cd: 0.1,
+    desc: '활빈당의 이름을 새긴 환도. 도술이 옥빛 안개로 번진다.', passive: '치명타 확률이 높다',
+    core: 0xe8fff6, mid: 0x25d8a4, edge: 0x1b6fb0, blade: 0xcfdcd8 },
+  { id: 'jeogun', name: '적운도', hanja: '赤雲刀', stars: 4, atk: 118, cr: 0.02, cd: 0.3,
+    desc: '붉은 구름을 부른다는 환도. 묵직하게 베어 넘긴다.', passive: '치명타 피해가 크다',
+    core: 0xfff0d8, mid: 0xff4a32, edge: 0x8a1238, blade: 0xe6d2c8 },
+];
+const MUBOK = [
+  { id: 'yahaeng', name: '먹빛 야행복', hanja: '夜行服', stars: 5, hp: 220, def: 30, speed: 1.1,
+    desc: '밤을 타는 의적의 쾌자. 네 갈래로 트여 걸음을 막지 않는다.', passive: '이동 속도 +10%',
+    robe: 0x24262f, inner: 0xb8b09f, trim: 0x8d9097, sash: 0xa31722, under: 0x9a9385, pants: 0x33343c, leather: 0x3a261c, wrap: 0x8f8878, jade: 0x59d3a6, hem: 0x9e1a26, hem2: 0x4a1020 },
+  { id: 'jjokbit', name: '쪽빛 유랑복', hanja: '藍風服', stars: 4, hp: 300, def: 42, speed: 1.05,
+    desc: '깊은 쪽물을 들인 삼베 쾌자. 팔도를 떠돌던 때 입었다.', passive: '균형 잡힌 방어',
+    robe: 0x1c2950, inner: 0xbab6ac, trim: 0x8ea3c4, sash: 0x1f8f78, under: 0x9c9c98, pants: 0x2a2d3c, leather: 0x40291b, wrap: 0x8a8c8c, jade: 0xe9c27a, hem: 0x1f9a86, hem2: 0x14406a },
+  { id: 'hoeyeong', name: '잿빛 분신복', hanja: '灰影服', stars: 4, hp: 420, def: 58, speed: 1.0,
+    desc: '재처럼 흐린 색이라 분신과 본체를 가려내기 어렵다.', passive: '생명력이 크다',
+    robe: 0x4a4b52, inner: 0xc4bdb0, trim: 0xb7b2a8, sash: 0x7c1420, under: 0xa39c90, pants: 0x2b2b31, leather: 0x2e211c, wrap: 0x77736c, jade: 0x59d3a6, hem: 0x8c1a28, hem2: 0x2c2a36 },
+];
+export const CHARS = [
+  { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },
+  { id: 'gildong', name: '홍길동', hanja: '洪吉童', title: '팔도를 누비는 의적', desc: '분신과 함께 달려드는 도술 검객. 여덟 분신이 사방에서 몰아친다.', e: '분신술', q: ['팔도분신', '八道分身'], weapons: HWANDO, armors: MUBOK, hat: true },
+];

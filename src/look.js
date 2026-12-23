@@ -18,6 +18,10 @@ export function embTex() { // 도포 자락 전체에 한 번 펼쳐지는 자�
   for (let i = 0; i < 9; i++) cloud(g, 120 + i * 226 + r() * 50, 560 - (i % 2) * 92 - r() * 20, .78 + r() * .25, i % 2 ? -1 : 1); crane(g, 700, 330, 1.25, 1); crane(g, 1350, 270, 1.4, -1); crane(g, 260, 400, .8, 1); crane(g, 1800, 380, .85, -1); for (const [x, y] of [[960, 380], [1090, 180], [500, 200], [1560, 170]]) cloud(g, x, y, .55, r() < .5 ? -1 : 1);
   return tex(c);
 }
+export function cloudTex() { // 홍길동: 빨강 채널 = 자락 끝 구름, 초록 채널 = 등의 근두운 문장
+  const [c, g] = canvas(512, 512); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.lineCap = 'round'; g.globalCompositeOperation = 'lighter';
+  g.strokeStyle = '#f00'; cloud(g, 170, 400, 1.05, 1); cloud(g, 390, 300, .7, -1); g.strokeStyle = '#0f0'; g.lineWidth = 13; g.beginPath(); g.arc(256, 256, 226, .5, PI * 2 - .1); g.stroke(); g.lineWidth = 5; g.beginPath(); g.arc(256, 256, 204, .7, PI * 2 - .3); g.stroke(); g.save(); g.translate(236, 236); g.scale(2.1, 2.1); cloud(g, 0, 0, 1); g.restore(); return tex(c);
+}
 export function damaskTex() { const [c, g] = canvas(256, 256); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff'; g.lineCap = 'round'; cloud(g, 62, 68, .5); cloud(g, 190, 196, .5, -1); g.lineWidth = 2.5; for (const [x, y] of [[190, 64], [62, 192]]) { g.beginPath(); g.arc(x, y, 17, 0, 7); g.stroke(); for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(x + cos(i * PI / 2) * 11, y + sin(i * PI / 2) * 11, 9, 0, 7); g.stroke(); } } const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 
 /* ---------- 옷깃·장신구 ---------- */
@@ -25,7 +29,7 @@ export function damaskTex() { const [c, g] = canvas(256, 256); g.fillStyle = '#0
 export function band(surf, path, w, t, off, n = 40, tail = 0) {
   const cy = new THREE.CatmullRomCurve3(path.map(([y, a]) => V(y, a, 0))), pts = [], ref = []; for (let i = 0; i < n; i++) { const q = cy.getPoint(i / (n - 1)); pts.push(surf(q.x, q.y, off)); ref.push(V(sin(q.y), .12, cos(q.y)).normalize()); }
   for (let k = 0; k < 3; k++) for (let i = 1; i < n - 1; i++) pts[i].lerp(pts[i - 1].clone().add(pts[i + 1]).multiplyScalar(.5), .5); // 천은 굴곡 사이를 팽팽하게 건너간다
-  return new Sweep(n, 6).fill(pts, u => w * (u < .03 || u > .98 ? .7 : 1) * (1 - tail * pow(max(0, (u - .72) / .28), 1.4)), () => t, i => ref[i]).geo;
+  return new Sweep(n, 6).fill(pts, u => w * (tail >= 0 && (u < .03 || u > .98) ? .7 : 1) * (1 - max(tail, 0) * pow(max(0, (u - .72) / .28), 1.4)), () => t, i => ref[i]).geo;
 }
 export function mantle(size = 1, lift = 0, col = 72, row = 9) { // 운견(雲肩): 어깨를 덮는 구름 모양 덧옷
   const pos = [], uv = [], idx = [], edge = []; const at = (a, v) => { const s = abs(sin(a)), lobe = .8 + .2 * pow(abs(cos((a - PI) * (size < 1 ? 3.5 : 2.5))), .6), q = v * lobe * size, x = sin(a) * lerp(.055, .262, q), z = cos(a) * lerp(.056, .142, q); return V(x, .279 + lift * smooth(0, .25, v) - lerp(.02 * q + .125 * pow(q, 1.35), .008 * q + .092 * pow(q, 5), pow(s, 1.5)), z - .004); };

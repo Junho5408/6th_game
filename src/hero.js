@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { V, sin, cos, PI, max, min, abs, pow, clamp, lerp, smooth, damp, toon, mesh, lathe, Sweep, sweepGeo, smoothNormals } from './util.js';
 import { embTex, damaskTex, band, mantle, crownGeo } from './look.js';
-import { Body, REST as AT, geometry, surfaceOf } from './body.js';
+import { Body, loadModel, surfaceOf } from './body.js';
+import * as HEROINE from '../model/heroine.js';
 
 const JOINTS = ['hips', 'spine', 'chest', 'neck', 'head', 'shR', 'elR', 'wrR', 'shL', 'elL', 'wrL', 'hpR', 'knR', 'anR', 'hpL', 'knL', 'anL', 'off'];
 const Z = [0, 0, 0], tmp = V(), tmp2 = V(), tmp3 = V();
@@ -52,8 +53,14 @@ export const CLIPS = {
     [1.35, { spine: [-.2, 0, 0], chest: [-.25, 0, 0], head: [-.3, 0, 0], shR: [-3.05, 0, 0], elR: [0, 0, 0], wrR: [1.5, 0, 0], shL: [-.4, 0, .95], elL: [-.3, 0, 0], hpR: [-.6, 0, 0], knR: [1.0, 0, 0], hpL: [.2, 0, 0], knL: [.4, 0, 0], off: [0, 1.25, 0] }],
     [1.55, { spine: [.45, .2, 0], chest: [.3, .2, 0], head: [-.5, 0, 0], shR: [-1.1, .1, 0], elR: [0, 0, 0], wrR: [1.4, 0, 0], shL: [.9, 0, .9], elL: [-.1, 0, 0], hpR: [-1.2, 0, 0], knR: [1.4, 0, 0], hpL: [.6, 0, 0], knL: [.7, 0, 0], off: [0, -.26, .1] }],
     [2.5, { spine: [.35, .2, 0], chest: [.2, .1, 0], head: [-.4, 0, 0], shR: [-1, .1, 0], elR: [-.1, 0, 0], wrR: [1.3, 0, 0], shL: [.7, 0, .8], elL: [-.2, 0, 0], hpR: [-1, 0, 0], knR: [1.2, 0, 0], hpL: [.5, 0, 0], knL: [.6, 0, 0], off: [0, -.2, .08] }]],
-    cast: .5 },
+    cast: .5, ult: 1, near: 1.2 },
 };
+// 홍길동의 도술. 분신은 그 순간의 자세를 본뜨므로 베는 자세를 이어 붙인다
+{
+  const K = (c, i) => CLIPS[c].keys[i][1], seal = { spine: [.05, .1, 0], chest: [0, .1, 0], head: [.1, -.15, 0], shR: [.5, 0, -.35], elR: [-.3, 0, 0], wrR: [-.4, 0, 0], shL: [-.72, -.42, 0], elL: [-1.95, 0, -.12], wrL: [-.05, 0, 0], hpR: [.25, -.2, -.1], knR: [.4, 0, 0], hpL: [-.4, .2, .1], knL: [.55, 0, 0], off: [0, -.1, 0] };
+  CLIPS.clones = { dur: .95, cancel: .66, keys: [[0, seal], [.2, seal], [.32, K('a5', 2)], [.95, K('a5', 3)]], move: [.24, .4, 13], cast: .33 };
+  CLIPS.octo = { dur: 2.55, cancel: 2.25, ult: 1, near: .5, cast: .45, keys: [[0, seal], [.45, { ...seal, off: [0, -.16, 0] }], [.58, K('a1', 1)], [.7, K('a2', 1)], [.84, K('a5', 2)], [.98, K('a1', 0)], [1.1, K('a2', 1)], [1.22, K('a5', 2)], [1.34, K('a1', 1)], [1.5, K('a3', 0)], [1.72, K('a3', 0)], [1.86, K('a3', 1)], [2.55, K('a3', 2)]] };
+}
 function sampleClip(c, t) {
   const k = c.keys; let i = 0; while (i < k.length - 2 && t > k[i + 1][0]) i++;
   const [t0, a] = k[i], [t1, b] = k[i + 1], x = clamp((t - t0) / (t1 - t0)), f = t1 - t0 < .17 ? 1 - pow(1 - x, 2.6) : i ? 1 - pow(1 - x, 1.7) : smooth(0, 1, x), o = {};
@@ -61,7 +68,7 @@ function sampleClip(c, t) {
   return o;
 }
 
-function locomotion(s, t) {
+function locomotion(s, t, stand) {
   const o = {}, br = sin(t * 1.9);
   if (s.mode === 'air') {
     const g = s.glide, up = s.vy > 0;
@@ -78,7 +85,7 @@ function locomotion(s, t) {
   const sw = sin(ph);
   const idle = s.armed
     ? { hips: [0, -.5, 0], spine: [.08 + br * .015, .1, 0], chest: [br * .02, .1, 0], head: [-.02, .3, 0], shR: [-.32, -.5, -.12], elR: [-.55, 0, 0], wrR: [.75, 0, 0], shL: [-.15, 0, .3], elL: [-.75, 0, -.2], hpR: [.22, -.3, -.12], knR: [.32, 0, 0], hpL: [-.36, .3, .12], knL: [.42, 0, 0], off: [0, -.06 + br * .008, 0] }
-    : { spine: [-.02, 0, 0], chest: [br * .022, 0, 0], head: [.02 + sin(t * .6) * .03, sin(t * .37) * .18, 0], shR: [.03, 0, -.13 - br * .01], elR: [-.22, 0, 0], shL: [.42, 0, .2], elL: [-.45, 0, -1.0], hpR: [.02, -.12, -.05], hpL: [-.03, .12, .05], off: [0, br * .005, 0] };
+    : stand ? stand(t, br) : { spine: [-.02, 0, 0], chest: [br * .022, 0, 0], head: [.02 + sin(t * .6) * .03, sin(t * .37) * .18, 0], shR: [.03, 0, -.13 - br * .01], elR: [-.22, 0, 0], shL: [.42, 0, .2], elL: [-.45, 0, -1.0], hpR: [.02, -.12, -.05], hpL: [-.03, .12, .05], off: [0, br * .005, 0] };
   const run = {
     hips: [0, sw * .12, 0], spine: [.14 + sp * .22, -sw * .1, 0], chest: [.1 + sp * .16, -sw * .16, 0], head: [-.18 - sp * .3, sw * .16, 0],
     shR: s.armed ? [.55 + sw * .12 + sp * .3, 0, -.4] : [lerp(sw * .75, .62 + sw * .1, sp), 0, lerp(-.14, -.32, sp)], elR: [lerp(-.85, -.15, max(sp, s.armed ? .7 : 0)), 0, 0], wrR: [s.armed ? -.35 : 0, 0, 0],
@@ -93,7 +100,7 @@ function locomotion(s, t) {
 }
 
 /* ---------- 흔들림 물리 ---------- */
-class Chain {
+export class Chain {
   constructor(scene, anchor, local, n, len, w, t, mat, o = {}) {
     Object.assign(this, { anchor, local: V(...local), n, seg: len / (n - 1), w, t, o });
     this.p = Array.from({ length: n }, () => V()); this.q = this.p.map(() => V());
@@ -115,10 +122,11 @@ class Chain {
     for (let it = 0; it < 3; it++) for (let i = 1; i < n; i++) {
       tmp.subVectors(p[i], p[i - 1]); const l = tmp.length() || 1e-5; p[i].copy(p[i - 1]).addScaledVector(tmp, seg / l);
       if (it === 2) for (const c of caps) pushOut(p[i], c, this.t);
+      if (o.lead && it === 1) { const L = o.lead.p; if (i < L.length) p[i].lerp(tmp.subVectors(p[0], L[0]).multiplyScalar(1 - i / n * .35).add(L[i]), .35); } // 가닥이 흩어지지 않고 한 다발로 움직인다
       if (o.side) { this.anchor.worldToLocal(tmp.copy(p[i])); if (tmp.x < o.side && tmp.z > -.03 && tmp.y > -.2) { tmp.x = o.side; this.anchor.localToWorld(p[i].copy(tmp)); } } // 얼굴 앞으로 넘어오지 않게
     }
   }
-  draw(fwd) { const { p, fine, n } = this; // 점 사이를 곡선으로 채워 꺾임을 없앰
+  draw(fwd) { const { p, fine, n } = this; if (this.o.soft) for (let i = 1; i < n - 1; i++) p[i].lerp(tmp.addVectors(p[i - 1], p[i + 1]).multiplyScalar(.5), this.o.soft); // 점 사이를 곡선으로 채워 꺾임을 없앰
     for (let i = 0; i < fine.length; i++) { const k = (i / 3) | 0, t = (i % 3) / 3; if (!t) { fine[i].copy(p[k]); continue; } const a = p[max(k - 1, 0)], b = p[k], c = p[k + 1], d = p[min(k + 2, n - 1)], t2 = t * t, t3 = t2 * t; fine[i].set(0, 0, 0).addScaledVector(a, -.5 * t3 + t2 - .5 * t).addScaledVector(b, 1.5 * t3 - 2.5 * t2 + 1).addScaledVector(c, -1.5 * t3 + 2 * t2 + .5 * t).addScaledVector(d, .5 * t3 - .5 * t2); }
     this.sw.fill(fine, this.o.wf ? u => this.w * this.o.wf(u) : u => this.w * pow(1 - u, .55) * (.6 + min(u * 3, .5)) + .001, u => this.t * (1 - u * .8) + .0008, this.ref.copy(fwd).negate()); }
 }
@@ -127,12 +135,12 @@ function pushOut(p, c, pad = 0) {
   ab.subVectors(c.b, c.a); ap.subVectors(p, c.a); const t = clamp(ap.dot(ab) / ab.lengthSq()); ap.addScaledVector(ab, -t);
   const d = ap.length(), r = c.r + pad; if (d < r && d > 1e-5) p.addScaledVector(ap, (r - d) / d);
 }
-class Skirt { // 도포 자락: 앞이 트인 원통형 천
+export class Skirt { // 도포 자락: 앞이 트인 원통형 천
   constructor(scene, anchor, mat, o = {}) {
-    const { gap = .2, r0 = .143, r1 = .33, len = .78, pleat = 9, fold = .013, top = .066, z0 = .018 } = o, C = this.C = o.C || 58, R = this.R = o.R || 11, n = C * R; this.anchor = anchor; this.rest = []; this.p = []; this.q = [];
+    const { gap = .2, r0 = .143, r1 = .33, len = .78, pleat = 9, fold = .013, top = .066, z0 = .018, bk = .1 } = o, C = this.C = o.C || 58, R = this.R = o.R || 11, n = C * R; this.anchor = anchor; this.rest = []; this.p = []; this.q = [];
     const uv = new Float32Array(n * 2), idx = [];
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
-      const v = r / (R - 1), u = c / (C - 1), a = lerp(gap, PI * 2 - gap, u), back = .5 - .5 * cos(a), rad = lerp(r0, r1 + back * .1, pow(v, .85)) + cos(u * PI * 2 * pleat) * fold * smooth(.05, .7, v);
+      const v = r / (R - 1), u = c / (C - 1), a = lerp(o.a0 ?? gap, o.a1 ?? PI * 2 - gap, u), back = .5 - .5 * cos(a), rad = lerp(r0, r1 + back * bk, pow(v, .85)) + cos(u * PI * 2 * pleat) * fold * smooth(.05, .7, v);
       this.rest.push(V(sin(a) * rad, top - v * (len + back * .07), z0 * (1 - v) + cos(a) * rad * lerp(.76, .95, v))); this.p.push(V()); this.q.push(V());
       const k = r * C + c; uv[k * 2] = u; uv[k * 2 + 1] = v; if (r < R - 1 && c < C - 1) idx.push(k, k + C, k + 1, k + 1, k + C, k + C + 1);
     }
@@ -190,7 +198,7 @@ export function swordMeshes(parent, bladeMat, gripMat, goldMat, outline = true) 
 }
 
 // 관절을 따라 매 프레임 다시 훑는 옷감: 어깨·팔꿈치·무릎에 이음새가 없다
-class Limb {
+export class Limb {
   constructor(scene, mat, n, seg) { this.n = n; this.seg = seg; this.sw = new Sweep(n, seg); this.mesh = mesh(this.sw.geo, mat, scene); this.mesh.frustumCulled = false; this.curve = new THREE.CatmullRomCurve3([], false, 'centripetal'); this.g = V(0, -1, 0); this.last = null; }
   // up/side: 반지름(u), hang: 아래로 늘어지는 길이(u), back: 기본 처짐 방향
   fill(pts, rad, hang, back, ripple = 0) {
@@ -209,10 +217,17 @@ const table = t => u => { let i = 0; while (i < t.length - 2 && u > t[i + 1][0])
 const ARM_R = table([[0, .035], [.2, .055], [.4, .053], [.6, .05], [.8, .052], [1, .058]]), ARM_H = u => pow(smooth(.5, 1, u), 1.25) * .23;
 
 export class Hero {
-  constructor(scene) {
-    this.scene = scene; this.root = new THREE.Group(); scene.add(this.root); this.spinG = new THREE.Group(); this.root.add(this.spinG); this.spinG.position.y = AT.hips.y;
-    this.bodyR = new Body(scene, this.spinG); const J = this.J = this.bodyR.J; this.hipZ = AT.hips.z;
+  constructor(parent, mdl = loadModel(HEROINE)) {
+    const scene = this.scene = new THREE.Group(), AT = this.AT = mdl.REST; parent.add(scene); this.mdl = mdl; // 옷감까지 모두 이 그룹 안에 있어 통째로 숨길 수 있다
+    this.root = new THREE.Group(); scene.add(this.root); this.spinG = new THREE.Group(); this.root.add(this.spinG); this.spinG.position.y = AT.hips.y;
+    this.bodyR = new Body(scene, this.spinG, mdl); this.J = this.bodyR.J; this.hipZ = AT.hips.z;
     this.cur = {}; for (const j of JOINTS) this.cur[j] = [...(REST[j] || Z)];
+    this.dyn = []; this.chains = []; this.skirts = []; this.build(scene, AT, this.J);
+    this.caps = { torso: { a: V(), b: V(), r: .13 }, legs: [0, 1, 2, 3].map(() => ({ a: V(), b: V(), r: .085 })) };
+    this.hairCaps = [{ a: V(), b: V(), r: .115 }, { a: V(), b: V(), r: .05 }]; this.sway = { x: 0, z: 0, vx: 0, vz: 0, f: 0, s: 0, y: 0 }; this.idleT = 0;
+    this.acc = 0; this.t = 0; this.blink = 2; this.fwd = V(); this.dyn.push(...this.chains.map(c => c.mesh), ...this.skirts.map(k => k.mesh)); if (this.panel) this.dyn.push(this.panel.mesh);
+  }
+  build(scene, AT, J) { // 재질, 의상, 무기, 흔들리는 파츠
     const hemU = this.hemU = { hA: { value: new THREE.Color() }, hB: { value: new THREE.Color() }, hP: { value: 1 }, tr: { value: new THREE.Color() }, tE: { value: embTex() }, tD: { value: damaskTex() } };
     const hem = `uniform vec3 hA,hB,tr;uniform float hP;uniform sampler2D tE,tD;`;
     const hemF = lo => `{float f=fb(vec2(vU.x*13.,vU.y*5.-uTime*.55));float e=smoothstep(${lo},1.05,vU.y+f*.24-.1);vec3 hc=mix(hB,hA,smoothstep(.72,1.,vU.y+f*.2-.1));outgoingLight+=hc*e*(.75+1.7*hP);}`;
@@ -233,14 +248,14 @@ export class Hero {
       boot: toon(0x1b1a26, { rim: .35, gloss: .5 }), legs: toon(0x2a2b3d, { rim: .18, shade: '.02,.03,.1', uniforms: hemU, fPars: hem, fColor: '{float y=vU.y;vec3 bc=vec3(.012,.011,.021);if(y<.86)diffuseColor.rgb=bc;float t=step(.835,y)*step(y,.86)+step(.795,y)*step(y,.805)+step(.4,y)*step(y,.41);diffuseColor.rgb=mix(diffuseColor.rgb,tr*.8,t);}' }), gold: toon(0xd8ab58, { rim: .3, metal: 1 }), silver: toon(0x8794b4, { rim: .4, metal: 1 }), jade: toon(0x59d3a6, { rim: .8, emissive: 0x1f8f6c, ei: .45, gloss: 1.5 }), scab: toon(0x151a33, { rim: .6, gloss: .8 }), grip: toon(0x2b2233, { rim: .3 }),
       blade: new THREE.MeshStandardMaterial({ metalness: .55, roughness: .22, emissiveIntensity: .35 }),
     };
-    this.dyn = []; this.body(); this.head();
+    this.body(); this.head();
     this.sword = new THREE.Group(); this.sword.position.set(.022, -.082, .036); J.wrR.add(this.sword); this.arms(this.sword);
     this.sheath = new THREE.Group(); this.sheath.position.set(.27, -.4, -.6); this.sheath.rotation.set(2.6, .1, 0, 'YXZ'); J.hips.add(this.sheath);
     const put = (g, m) => { g.rotateX(-PI / 2); mesh(g, m, this.sheath); };
     put(lathe([[.001, 0], [.02, .01], [.023, .2], [.026, .9], [.024, .95]], .6, 14), M.scab); for (const [y, l] of [[.0, .09], [.34, .035], [.62, .035], [.86, .09]]) put(lathe([[.001 + (y > 0) * .024, y - .002], [.0285, y + .006], [.0295, y + l * .5], [.0285, y + l - .006], [.024, y + l]], .62, 14), M.gold);
     this.hiltG = new THREE.Group(); this.sheath.add(this.hiltG); const d = this.hilt = new THREE.Group(); this.hiltG.add(d); d.position.z = -.9; this.arms(d); d.children[0].visible = false;
     // 물리 파츠
-    const ch = this.chains = [], H = J.head;
+    const ch = this.chains, H = J.head;
     for (const s of [-1, 1]) ch.push(new Chain(scene, H, [s * .018, .19, -.1], 14, .8, .011, .0022, M.ribbon, { dir: [s * .5, -.6, -.8], stiff: .15, g: 10, air: 1.1, wf: u => .8 + u * .6 }));
     for (const s of [-1, 1]) ch.push(new Chain(scene, J.hips, [.02 + s * .026, .075, .128], 11, .6 + s * .05, .021, .003, M.ribbon, { dir: [s * .15, -1, .25], stiff: .55, g: 16, air: .7, wf: u => .8 + u * .45 }));
     ch.push(new Chain(scene, J.hips, [-.09, .055, .1], 8, .3, .004, .004, M.trim, { dir: [-.1, -1, .2], stiff: .3, wf: u => u < .5 ? .5 : u < .6 ? 3 : 2.6 + sin(u * 30) * .3 }));
@@ -249,15 +264,12 @@ export class Hero {
     this.panel = new Overlay(scene, this.skirts[0], M.panel);
     ch.push(new Chain(scene, H, [.088, .045, .045], 11, .4, .0105, .0095, M.braid, { side: .078, dir: [.12, -1, .12], stiff: .4, g: 11, air: .5, wf: u => (u < .8 ? .72 + .28 * abs(sin(u * 47)) : u < .86 ? .95 : 1.25 * (1 - pow((u - .86) / .14, 1.6)) + .05) })); // 옆머리에 땋은 가닥
     for (const s of [-1, 1]) for (const k of [0, 1]) ch.push(new Chain(scene, H, [s * (.088 - k * .02), .205, -.078], 5, .075 + k * .035, .0042, .0042, M.silver, { dir: [0, -1, 0], stiff: .05, g: 12, air: .5, wf: u => u < .72 ? .3 + .35 * abs(sin(u * 26)) : 1.5 * sin(PI * min(1, (u - .72) / .28)) + .1 })); // 비녀 끝에 달린 떨잠
-    this.caps = { torso: { a: V(), b: V(), r: .13 }, legs: [0, 1, 2, 3].map(() => ({ a: V(), b: V(), r: .085 })) };
-    this.hairCaps = [{ a: V(), b: V(), r: .115 }, { a: V(), b: V(), r: .05 }]; this.sway = { x: 0, z: 0, vx: 0, vz: 0, f: 0, s: 0, y: 0 }; this.idleT = 0; this.stride = 0;
-    this.acc = 0; this.t = 0; this.blink = 2; this.fwd = V(); this.dyn.push(...ch.map(c => c.mesh), ...this.skirts.map(k => k.mesh), this.panel.mesh);
   }
   arms(g) { swordMeshes(g, this.M.blade, this.M.grip, this.M.gold); }
   body() {
-    const { J, M, scene, bodyR: B } = this, dyn = (m, n, seg) => { const l = new Limb(scene, m, n, seg); this.dyn.push(l.mesh); return l; };
+    const { J, M, scene, bodyR: B, AT } = this, { geometry } = this.mdl, dyn = (m, n, seg) => { const l = new Limb(scene, m, n, seg); this.dyn.push(l.mesh); return l; };
     // 몸: 피부와 얼굴, 몸판, 바지와 장화
-    B.face(); const robe = geometry('robe'), at = surfaceOf(robe), N = AT.neck.y, W = AT.hips.y + .112; B.add(robe, M.robe, true, true); B.add(geometry('legs'), M.legs, true, true); B.add(geometry('shoes'), M.boot);
+    B.face(); const robe = geometry('robe'), at = surfaceOf(robe, AT), N = AT.neck.y, W = AT.hips.y + .112; B.add(robe, M.robe, true, true); B.add(geometry('legs'), M.legs, true, true); B.add(geometry('shoes'), M.boot);
     const wear = (geo, m) => B.add(B.attach(geo, robe), m);
     // 허리띠: 넓은 비단띠 + 금선, 몸판을 따라 감긴다
     const ring = (y, w, t, off) => band(at, Array.from({ length: 25 }, (_, i) => [y, PI + i / 24 * PI * 2]), w, t, off, 64);
@@ -329,7 +341,7 @@ export class Hero {
   // s: {pos,yaw,mode,speed,phase,vy,armed,glide,clip,clipT,flip,lean,power}
   update(dt, s) {
     this.t += dt; const J = this.J, cur = this.cur, k = s.clip ? 34 : s.mode === 'dash' ? 26 : 13;
-    const tgt = s.clip ? sampleClip(s.clip, s.clipT) : locomotion(s, this.t);
+    const tgt = s.clip ? sampleClip(s.clip, s.clipT) : locomotion(s, this.t, this.stand);
     if (!s.clip) this.living(tgt, s, dt);
     for (const j of JOINTS) { const a = cur[j], b = tgt[j] || REST[j] || Z, q = k * (LAG[j] || 1); for (let i = 0; i < 3; i++) a[i] = damp(a[i], b[i], q, dt); if (j !== 'off') J[j].rotation.set(a[0], a[1], a[2]); }
     J.hips.position.set(cur.off[0], cur.off[1], cur.off[2] + this.hipZ);
@@ -343,7 +355,7 @@ export class Hero {
     const [c0, c1] = this.hairCaps; J.spine.getWorldPosition(c0.a); J.upper.getWorldPosition(c0.b); c1.a.copy(c0.b); J.neck.getWorldPosition(c1.b);
     this.acc = min(this.acc + dt, .05); const h = 1 / 60, wind = { x: 2.6, z: 1.4 };
     while (this.acc >= h) { this.acc -= h; for (const k of this.skirts) k.step(h, this.t, legs, wind, s.floor); for (const c of this.chains) c.step(h, this.t, [torso], wind); this.bodyR.stepHair(h, this.t, this.hairCaps, pushOut); }
-    this.skinCloth(dt); this.express(dt, s); for (const k of this.skirts) k.draw(); this.panel.draw(); for (const c of this.chains) c.draw(this.fwd);
+    this.skinCloth(dt); this.express(dt, s); for (const k of this.skirts) k.draw(); this.panel?.draw(); for (const c of this.chains) c.draw(this.fwd);
   }
   bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .15)); this.sword.localToWorld(b.set(0, 0, .98)); }
 }

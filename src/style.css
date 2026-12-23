@@ -61,3 +61,7 @@ body.touch #btns{gap:12px;right:18px;bottom:18px;display:grid;grid-template-colu
 @media(max-height:480px){#me{top:12px}#quest{top:12px}#me h2{font-size:17px}#gear{display:none}body.touch #btns .big{width:60px;height:60px}body.touch #btns #bAtk{width:72px;height:72px}#title p{font-size:15px}#go{margin:12px 0}#items .pic{height:60px}}
 @media(max-width:640px){#quest h3{font-size:15px}#quest p{font-size:13px}#boss{top:112px;width:60vw}#panel{top:auto;left:0;width:100%;height:56%;padding:16px 18px}#me{left:16px}#quest{right:16px}}
 @media(prefers-reduced-motion:reduce){#skillname.on{animation-timing-function:steps(1)}}
+
+#party{position:absolute;right:28px;top:176px;display:grid;gap:12px}#party button{pointer-events:auto;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-height:48px;opacity:.72;text-shadow:0 1px 4px rgba(0,0,0,.7)}#party b{font:700 16px var(--serif)}#party svg{width:46px;height:46px;border-radius:50%;background:rgba(28,18,26,.55);box-shadow:inset 0 0 0 1.5px rgba(246,239,230,.45)}#party .on{opacity:1}#party .on svg{box-shadow:0 0 0 2px var(--gold)}body.touch #party kbd{display:none}
+#hat{min-height:44px;margin:4px 0 10px;padding:0 16px;background:rgba(246,239,230,.12);box-shadow:inset 0 0 0 1.5px var(--gold)}
+@media(max-height:480px){#party{top:78px;right:200px;display:flex}#party b{display:none}#party svg{width:44px;height:44px}}@media(max-width:640px){#party{top:128px;right:16px}#party b{display:none}}

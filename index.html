@@ -12,8 +12,9 @@
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
-  <section id="me"><h2>운휘 <small>무림 초출 · Lv.20</small></h2><div class="bar hp"><i id="hpL"></i><i id="hp"></i><span id="hpT"></span></div><div class="bar st"><i id="st"></i></div><p id="gear"></p></section>
+  <section id="me"><h2 id="cname">운휘 <small>구름을 베는 검</small></h2><div class="bar hp"><i id="hpL"></i><i id="hp"></i><span id="hpT"></span></div><div class="bar st"><i id="st"></i></div><p id="gear"></p></section>
   <section id="quest"><h3>검은 안개의 비무대</h3><p>그림자 무사 처치 <b id="kc">0</b>/5</p><p>흑풍 검귀 처치 <b id="bc">0</b>/1</p></section>
+  <nav id="party" aria-label="인물 바꾸기"></nav>
   <canvas id="map" width="300" height="300"></canvas>
   <div id="boss" hidden><b>흑풍 검귀</b><div class="bar"><i id="bh"></i></div></div>
   <div id="combo"><b></b><span>연격</span></div>
@@ -33,14 +34,14 @@
 </div>
 <aside id="panel" hidden>
   <header><h2>장비</h2><button id="close" aria-label="닫기">닫기 <kbd>C</kbd></button></header>
-  <div id="tabs"><button data-t="w">무기</button><button data-t="a">방어구</button></div>
+  <div id="tabs"><button data-t="c">인물</button><button data-t="w">무기</button><button data-t="a">방어구</button></div>
   <div id="items"></div>
   <div id="detail"></div>
 </aside>
 <main id="title">
   <div><h1>운검록</h1><p>구름을 베는 검 — 액션 테스트판</p>
   <button id="go" disabled>숲을 불러오는 중…</button> <button id="glow">빛 번짐 효과: 켬</button>
-  <dl id="keys"><div><dt>W A S D</dt><dd>이동 (Shift 꾹 = 경공 질주)</dd></div><div><dt>마우스</dt><dd>시점, 휠로 거리 조절</dd></div><div><dt>좌클릭</dt><dd>5연격</dd></div><div><dt>Shift</dt><dd>회피</dd></div><div><dt>Space</dt><dd>도약 → 2단 도약 → 꾹 눌러 활공</dd></div><div><dt>E / Q</dt><dd>청명검기 / 만검귀종</dd></div><div><dt>Tab / C</dt><dd>적 고정 / 장비창</dd></div><div><dt>M / B / Esc</dt><dd>소리 / 빛 번짐 / 커서 꺼내기</dd></div></dl>
+  <dl id="keys"><div><dt>W A S D</dt><dd>이동 (Shift 꾹 = 경공 질주)</dd></div><div><dt>마우스</dt><dd>시점, 휠로 거리 조절</dd></div><div><dt>좌클릭</dt><dd>5연격</dd></div><div><dt>Shift</dt><dd>회피</dd></div><div><dt>Space</dt><dd>도약 → 2단 도약 → 꾹 눌러 활공</dd></div><div><dt>E / Q</dt><dd>기술 / 오의 (인물마다 달라요)</dd></div><div><dt>1 / 2</dt><dd>운휘 / 홍길동으로 바꾸기</dd></div><div><dt>Tab / C</dt><dd>적 고정 / 장비창</dd></div><div><dt>M / B / Esc</dt><dd>소리 / 빛 번짐 / 커서 꺼내기</dd></div></dl>
   <p id="tkeys">왼쪽 화면을 끌어 이동하고, 오른쪽 화면을 끌어 시점을 돌립니다. 가로 화면을 권장해요.</p></div>
 </main>
 <script type="module" src="src/main.js"></script>

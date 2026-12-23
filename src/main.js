@@ -4,7 +4,7 @@ import { RenderPass } from '../vendor/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from '../vendor/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from '../vendor/addons/postprocessing/UnrealBloomPass.js';
 import { V, sin, cos, PI, max, min, abs, clamp, lerp, damp, smooth, angDiff, atan2, hypot, uTime } from './util.js';
-import { WEAPONS, ARMORS, computeStats, rollDamage, damageTaken } from './data.js';
+import { CHARS, computeStats, rollDamage, damageTaken } from './data.js';
 import { buildWorld, groundAt, pathX, colliders, SUN, sunView, ARENA } from './world.js';
 import { Hero, CLIPS } from './hero.js';
 import { FX } from './fx.js';
@@ -17,7 +17,11 @@ await new Promise(r => setTimeout(r, 30));
 await Promise.race([document.fonts?.load('700 40px "Noto Serif KR"', '雲劍門').catch(() => 0), new Promise(r => setTimeout(r, 1500))]);
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 900), W = buildWorld(scene), fx = new FX(scene), model = new Hero(scene);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 900), W = buildWorld(scene), fx = new FX(scene);
+const save = k => { try { return localStorage.getItem(k); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
+// 인물: 고른 사람만 바로 만들고, 나머지는 처음 부를 때 만든다
+const models = {}, makeModel = async id => models[id] ||= id === 'gildong' ? new (await import('./gildong.js')).Gildong(scene) : new Hero(scene);
+let char = CHARS.find(c => c.id === save('ug.c')) || CHARS[0], model = await makeModel(char.id).catch(e => { console.error(e); char = CHARS[0]; return makeModel(char.id); });
 
 /* ---------- 후처리: 블룸 + 빛내림 + 색보정 ---------- */
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, cam));
@@ -41,11 +45,18 @@ function resize() { VW = innerWidth || 1; VH = innerHeight || 1; renderer.setPix
 const hero = { pos: V(0, 0, 41), vel: V(), vy: 0, yaw: PI, hp: 1, stam: 100, energy: 100, cdE: 0, cdQ: 0, ground: true, jumps: 0, phase: 0, speed: 0, clip: null, clipT: 0, combo: 0, comboT: 0, buf: 0, dashT: 0, dashCd: 0, inv: 0, hurtT: 0, armT: 0, flip: 0, dead: false, lean: 0, power: 0 };
 const HOME = V(pathX(41), 0, 41); HOME.y = groundAt(HOME.x, HOME.z); hero.pos.copy(HOME);
 const G = window.game = { hero, scene, time: 0, enemies: [], lock: null, camYaw: PI, camPitch: .2, dist: 5.2, started: false, panel: false, stop: 0, slow: 0, shake: 0, kills: 0, bossK: 0, hits: 0, hitT: 0, shots: [], burst: null };
-const ui = new UI(G), save = k => { try { return localStorage.getItem(k); } catch { return null; } };
-G.weapon = WEAPONS.find(w => w.id === save('ug.w')) || WEAPONS[0]; G.armor = ARMORS.find(a => a.id === save('ug.a')) || ARMORS[0];
+const ui = new UI(G), slot = (t, c = char) => 'ug.' + t + (c === CHARS[0] ? '' : '.' + c.id);
+function loadGear() { G.char = char; G.model = model; G.weapon = char.weapons.find(w => w.id === save(slot('w'))) || char.weapons[0]; G.armor = char.armors.find(a => a.id === save(slot('a'))) || char.armors[0]; G.hat = !!char.hat && save(slot('hat')) === '1'; model.wearHat?.(G.hat); } loadGear();
 function applyGear() { const o = G.stats; G.prevStats = o; G.stats = computeStats(G.weapon, G.armor); hero.hp = o ? hero.hp / o.hp * G.stats.hp : G.stats.hp; model.setGear(G.weapon, G.armor); fx.setPalette(G.weapon); ui.gear(); }
-G.equip = (t, i) => { if (t === 'w') G.weapon = WEAPONS[i]; else G.armor = ARMORS[i]; applyGear(); try { localStorage.setItem('ug.w', G.weapon.id); localStorage.setItem('ug.a', G.armor.id); } catch { } hero.armT = t === 'w' ? 3 : 0; sfx('equip'); fx.burst(hero.pos.clone().setY(hero.pos.y + 1), 40, 2.4, { g: -1, size: .1 }); };
-applyGear(); ui.trees(colliders);
+G.setHat = v => { if (!char.hat) return; G.hat = v; model.wearHat(v); store(slot('hat'), v ? 1 : 0); sfx('equip'); };
+let swapping = false;
+G.swap = async i => {
+  const c = CHARS[i]; if (!c || c === char || swapping || hero.dead || hero.clip?.ult) return; swapping = true;
+  try { if (!models[c.id]) { ui.toast(c.name + ' 부르는 중…', 9); await new Promise(f => setTimeout(f, 40)); } const m = await makeModel(c.id); if (hero.dead) return; model.scene.visible = false; char = c; model = m; m.scene.visible = true; hero.clip = null; hero.combo = 0; gp = null; loadGear(); G.stats && applyGear(); store('ug.c', c.id); m.armed = undefined; m.setArmed(false); m.sway.y = hero.yaw; m.root.position.copy(hero.pos); m.root.rotation.y = hero.yaw; m.resetPhysics(); fx.ring(hero.pos, 1.8, .5); fx.burst(chest(), 60, 3.2, { g: -1, size: .14 }); sfx('dodge'); ui.toast(c.name + ' ' + c.hanja, 1.4); if (G.panel) ui.drawPanel(); }
+  catch (e) { console.error(e); ui.toast('인물을 불러오지 못했습니다. 다시 시도해 주세요.', 2.5); } finally { swapping = false; }
+};
+G.equip = (t, i) => { if (t === 'c') return G.swap(i); if (t === 'w') G.weapon = char.weapons[i]; else G.armor = char.armors[i]; applyGear(); store(slot('w'), G.weapon.id); store(slot('a'), G.armor.id); hero.armT = t === 'w' ? 3 : 0; sfx('equip'); fx.burst(hero.pos.clone().setY(hero.pos.y + 1), 40, 2.4, { g: -1, size: .1 }); };
+applyGear(); ui.trees(colliders); $('party').onclick = e => { const b = e.target.closest('button'); if (b) G.swap(+b.dataset.i); };
 for (const [x, z, e] of [[-5, 4], [5.5, 1.5], [-6, -6], [6.5, -6.5], [0, -8.5, 1]]) G.enemies.push(new Enemy(scene, x, z, e));
 colliders.forEach(c => { c.y = groundAt(c.x, c.z); });
 G.collide = (p, r, self) => { for (const c of colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = hypot(dx, dz), R = r + c.r; if (d < R && d > 1e-4 && p.y < c.y + 3.2) { p.x += dx / d * (R - d); p.z += dz / d * (R - d); } } for (const e of G.enemies) { if (e === self || e.dead) continue; const dx = p.x - e.pos.x, dz = p.z - e.pos.z, d = hypot(dx, dz), R = r + .38 * e.scale; if (d < R && d > 1e-4 && abs(p.y - e.pos.y) < 2) { const k = self ? .5 : 1; p.x += dx / d * (R - d) * k; p.z += dz / d * (R - d) * k; } } };
@@ -56,7 +67,7 @@ G.warn = e => { sfx('warn'); fx.burst(e.pos.clone().setY(e.pos.y + 2.3), 10, 1.4
 const K = {}, mv = { x: 0, y: 0 }; let locked = false, drag = null; const camD = { x: 0, y: 0 };
 const press = a => { if (!G.started) return; if (a === 'gear') return setPanel(!G.panel); if (G.panel || hero.dead) return; ({ atk: () => hero.buf = .28, dash, jump, e: skillE, q: skillQ, lock: toggleLock })[a]?.(); };
 const KEY = { ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyE: 'e', KeyQ: 'q', Tab: 'lock', KeyC: 'gear', KeyJ: 'atk' };
-addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
+addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (G.started && /^Digit[12]$/.test(e.code)) G.swap(+e.code[5] - 1); if (e.code === 'KeyH' && G.started) G.setHat(!G.hat); if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
 addEventListener('keyup', e => K[e.code] = 0); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
 const cv = $('c'), lockPtr = () => { if (!touch) try { cv.requestPointerLock()?.catch?.(() => 0); } catch { } };
 document.addEventListener('pointerlockchange', () => locked = document.pointerLockElement === cv);
@@ -78,7 +89,7 @@ $('close').onclick = () => setPanel(false);
 function setPanel(v) { if (hero.dead) return; G.panel = v; $('panel').hidden = !v; $('hud').classList.toggle('off', v); if (v) { G.prevStats = null; ui.drawPanel(); document.exitPointerLock?.(); hero.clip = null; G.lock = null; } else lockPtr(); }
 function setGlow(v) { bloom.enabled = v; $('glow').textContent = '빛 번짐 효과: ' + (v ? '켬' : '끔'); if (G.started) ui.toast('빛 번짐 효과 ' + (v ? '켬' : '끔'), 1); try { localStorage.setItem('ug.glow', v ? 1 : 0); } catch { } }
 $('glow').onclick = () => setGlow(!bloom.enabled); if (save('ug.glow') === '0') setGlow(false);
-$('go').onclick = () => { G.started = true; $('title').classList.add('gone'); $('hud').hidden = false; startAudio(); lockPtr(); G.camYaw = PI; G.camPitch = .16; setTimeout(() => ui.toast('길을 따라 문을 지나면 비무대가 나옵니다', 4.5), 900); };
+$('go').onclick = () => { G.started = true; $('title').classList.add('gone'); $('hud').hidden = false; startAudio(); lockPtr(); G.camYaw = PI; G.camPitch = .16; setTimeout(() => ui.toast('길을 따라 문을 지나면 비무대가 나옵니다', 4.5), 900); setTimeout(() => import('./gildong.js').catch(() => 0), 3000); };
 
 /* ---------- 전투 ---------- */
 const chest = () => hero.pos.clone().setY(hero.pos.y + 1.1), dirOf = y => V(sin(y), 0, cos(y));
@@ -101,10 +112,26 @@ function doHit(h) {
 }
 const DUST = { A: new THREE.Color(.16, .11, .08), B: new THREE.Color(.1, .075, .06), C: new THREE.Color(.3, .13, .04) };
 const dust = (p, n) => fx.burst(p.clone().setY(groundAt(p.x, p.z) + .12), n, 2.6, { pal: DUST, size: .5, life: .6, g: -.3 });
-function skillE() { if (hero.cdE > 0 || hero.clip === CLIPS.burst || hero.dashT > 0) return; hero.cdE = 6; startClip('skill', 14); sfx('heavy'); }
-function skillQ() { if (hero.cdQ > 0 || hero.clip === CLIPS.burst) return; if (hero.energy < 100) return ui.toast('내공이 부족합니다', 1); hero.energy = 0; hero.cdQ = 12; startClip('burst', 16); hero.inv = 2.6; hero.vy = 0; sfx('charge'); ui.skill('만검귀종', '萬劍歸宗'); G.shotCam = 1.5; }
+function skillE() { if (hero.cdE > 0 || hero.clip?.ult || hero.dashT > 0) return; hero.cdE = 6; startClip(char.id === 'gildong' ? 'clones' : 'skill', 14); if (char.id === 'gildong') hero.inv = max(hero.inv, .5); sfx('heavy'); }
+function skillQ() { if (hero.cdQ > 0 || hero.clip?.ult) return; if (hero.energy < 100) return ui.toast('내공이 부족합니다', 1); hero.energy = 0; hero.cdQ = 12; startClip(char.id === 'gildong' ? 'octo' : 'burst', 16); hero.inv = 2.6; hero.vy = 0; sfx('charge'); ui.skill(...char.q); G.shotCam = 1.5; }
+// 분신 하나가 from에서 to로 달려가며 스치는 적을 벤다
+function sendClone(from, to, life, mult, force, slash = true) {
+  const yaw = atan2(to.x - from.x, to.z - from.z), d = dirOf(yaw), s = { from, to, t: 0, life, d, hit: new Set(), mult, force, cut: !slash, yaw };
+  s.at = u => { const k = 1 - Math.pow(1 - min(1, u * 1.7), 2.2), x = lerp(from.x, to.x, k), z = lerp(from.z, to.z, k); return { x, y: groundAt(x, z) + max(0, from.y - groundAt(from.x, from.z)) * (1 - k), z, yaw }; };
+  fx.clone(ghostParts(), hero.pos, model.root.rotation.y, s.at, life); fx.burst(from.clone().setY(from.y + 1), 14, 2, { g: -1, size: .22, life: .5 }); G.clones.push(s);
+}
+function updateClones(dt) {
+  G.clones = G.clones.filter(s => { s.t += dt; const u = s.t / s.life, q = s.at(u); if (!s.cut && u > .24) { s.cut = true; const c = V(q.x, q.y + 1.1, q.z); fx.slash(c, s.yaw, { roll: Math.random() * 2 - 1, arc: 3, size: 1.1, life: .4 }); fx.beam(c, s.yaw, 3.4, .25); sfx('blade'); }
+    if (u < .7) for (const e of G.enemies) if (!e.dead && !s.hit.has(e) && hypot(e.pos.x - q.x, e.pos.z - q.z) < 1.7) { s.hit.add(e); strike(e, s.mult, s.force, s.d); } return u < 1; });
+  const o = G.octo; if (!o) return; o.t += dt; if (hero.target && !hero.target.dead && o.t < 1) o.c.copy(hero.target.pos);
+  if (o.n < 8 && o.t > o.n * .115) { const a = o.a + [0, 4, 2, 6, 1, 5, 3, 7][o.n] * PI / 4, p = r => { const x = o.c.x + sin(a) * r, z = o.c.z + cos(a) * r; return V(x, groundAt(x, z), z); }, f = p(4.6); f.y += 1.6; o.n++; sendClone(f, p(-3.4), .8, .38, 1.5); if (o.n % 2) sfx('dodge'); }
+  if (o.t > 1.4) { sfx('boom'); fx.ring(o.c, 6.5, .9); fx.ring(o.c, 4, .6); fx.burst(o.c.clone().setY(o.c.y + .6), 130, 11, { g: 2, life: .9, size: .2 }); dust(o.c, 40); for (let i = 0; i < 8; i++) fx.beam(o.c.clone().setY(o.c.y + .9), i * PI / 4, 5.5, .5); G.shake = .4; G.stop = .1; fx.flash(o.c.clone().setY(o.c.y + 1.5), 50); for (const e of G.enemies) if (!e.dead && hypot(e.pos.x - o.c.x, e.pos.z - o.c.z) < 6) strike(e, 2.6, 11, V(e.pos.x - o.c.x, 0, e.pos.z - o.c.z).normalize()); G.octo = null; }
+}
+G.clones = [];
 function cast() {
-  const d = dirOf(hero.yaw);
+  const d = dirOf(hero.yaw), far = V(hero.pos.x + d.x * 6, 0, hero.pos.z + d.z * 6), t0 = hero.target;
+  if (hero.clip === CLIPS.clones) { sfx('skill'); const c = t0 && !t0.dead && t0.pos.distanceTo(hero.pos) < 11 ? t0.pos.clone() : far; for (const [i, a] of [[0, -.95], [1, .95], [2, 0]]) { const y = hero.yaw + a, f = hero.pos.clone().add(V(sin(y) * (i < 2 ? 1.7 : .4), 0, cos(y) * (i < 2 ? 1.7 : .4))), v = c.clone().sub(f).setY(0), l = v.length(); f.y = groundAt(f.x, f.z) + max(0, hero.pos.y - groundAt(hero.pos.x, hero.pos.z)); const to = f.clone().addScaledVector(v.normalize(), max(4.5, l + 2)); to.y = groundAt(to.x, to.z); sendClone(f, to, .85, 1.2, 4); } G.shake = .08; dust(hero.pos, 14); return; }
+  if (hero.clip === CLIPS.octo) { G.octo = { t: 0, n: 0, a: hero.yaw, c: t0 && !t0.dead ? t0.pos.clone() : hero.pos.clone().addScaledVector(d, 5) }; fx.ring(hero.pos, 3, .9); fx.burst(chest(), 50, 4, { g: -1, size: .2, life: .8 }); return; }
   if (hero.clip === CLIPS.skill) { sfx('skill'); fx.slash(chest(), hero.yaw, { roll: .5, arc: 3.3, size: 1.25, flip: 1 }); for (const s of [0, 1]) { const m = fx.slash(chest().addScaledVector(d, .4), hero.yaw, { roll: s ? -.95 : .45, arc: 3.0, size: 1.15, life: 1.3 }); G.shots.push({ m, e: fx.live.at(-1), p: chest().addScaledVector(d, .4), d, t: 0, hit: new Set(), s }); } G.shake = .1; dust(hero.pos, 14); }
   else { const t = hero.target, c = t ? t.pos.clone() : hero.pos.clone().addScaledVector(d, 6); G.burst = { t: 0, c, n: 0, boom: false }; fx.ring(hero.pos, 3.5, 1.1); for (let i = 0; i < 28; i++) fx.bl.push({ p: chest(), q: new THREE.Quaternion(), s: .01, i, st: 0 }); }
 }
@@ -122,10 +149,10 @@ function updateShots(dt) {
   if (b.t > 2.35 && !b.boom) { b.boom = true; sfx('boom'); fx.ring(b.c, 7, .9); fx.ring(b.c, 4.5, .6); fx.burst(b.c.clone().setY(b.c.y + .5), 160, 12, { g: 3, life: .9, size: .2 }); dust(b.c, 50); for (let i = 0; i < 4; i++) fx.slash(b.c.clone().setY(b.c.y + .7), i * 1.7, { roll: i * .8, arc: 6.1, size: 1.8, life: .6 }); G.shake = .4; G.stop = .1; fx.flash(b.c.clone().setY(b.c.y + 1.5), 60); fx.bl.length = 0; for (const e of G.enemies) if (!e.dead && hypot(e.pos.x - b.c.x, e.pos.z - b.c.z) < 6.2) strike(e, 4.2, 11, V(e.pos.x - b.c.x, 0, e.pos.z - b.c.z).normalize()); G.burst = null; }
 }
 function dash() {
-  if (hero.dashCd > 0 || hero.clip === CLIPS.burst || hero.hurtT > .1) return; if (hero.stam < 15) return ui.toast('기력이 부족합니다', .8); hero.stam -= 15; const m = moveDir(); if (m) hero.yaw = atan2(m.x, m.z); hero.dashDir = m ? m.normalize() : dirOf(hero.yaw); hero.dashT = .24; hero.dashCd = .38; hero.inv = max(hero.inv, .32); hero.clip = null; hero.ghost = 0; hero.vy = max(hero.vy, 0); sfx('dash'); dust(hero.pos, 12);
+  if (hero.dashCd > 0 || hero.clip?.ult || hero.hurtT > .1) return; if (hero.stam < 15) return ui.toast('기력이 부족합니다', .8); hero.stam -= 15; const m = moveDir(); if (m) hero.yaw = atan2(m.x, m.z); hero.dashDir = m ? m.normalize() : dirOf(hero.yaw); hero.dashT = .24; hero.dashCd = .38; hero.inv = max(hero.inv, .32); hero.clip = null; hero.ghost = 0; hero.vy = max(hero.vy, 0); sfx('dash'); dust(hero.pos, 12);
   if (G.enemies.some(e => !e.dead && (e.state === 'wind' && e.U.warn.value > .55 || e.state === 'strike' && !e.did) && e.pos.distanceTo(hero.pos) < 3.8)) { G.slow = .9; ui.text(chest().setY(hero.pos.y + 2), '간파!', 'ok'); sfx('dodge'); hero.energy = min(100, hero.energy + 15); hero.inv = .8; }
 }
-function jump() { if (hero.clip === CLIPS.burst || hero.dashT > 0 || hero.jumps > 1 || hero.hurtT > .1) return; hero.jumps++; hero.vy = hero.jumps === 1 ? 7.4 : 8.2; hero.ground = false; hero.clip = null; sfx('jump'); dust(hero.pos, 8); if (hero.jumps === 2) { hero.flip = PI * 2; fx.ring(hero.pos, 1.3, .4); fx.burst(hero.pos, 16, 2.5, { g: 1 }); } }
+function jump() { if (hero.clip?.ult || hero.dashT > 0 || hero.jumps > 1 || hero.hurtT > .1) return; hero.jumps++; hero.vy = hero.jumps === 1 ? 7.4 : 8.2; hero.ground = false; hero.clip = null; sfx('jump'); dust(hero.pos, 8); if (hero.jumps === 2) { hero.flip = PI * 2; fx.ring(hero.pos, 1.3, .4); fx.burst(hero.pos, 16, 2.5, { g: 1 }); } }
 G.enemyStrike = e => {
   const d = V(hero.pos.x - e.pos.x, 0, hero.pos.z - e.pos.z), l = d.length(); d.normalize(); fx.slash(e.pos.clone().setY(e.pos.y + 1.1 * e.scale), e.yaw, { roll: 1.05, arc: 3.0, size: e.scale, pal: RED }); sfx('swing');
   if (hero.inv > 0 || hero.dead || l > 2.75 * e.scale || abs(hero.pos.y - e.pos.y) > 1.7 || abs(angDiff(e.yaw, atan2(d.x, d.z))) > 1.2) return;
@@ -157,19 +184,19 @@ function step(dt) {
   const gy = groundAt(h.pos.x, h.pos.z);
   if (h.ground) { if (h.pos.y - gy > .7) { h.ground = false; h.jumps = 1; h.vy = 0; } else h.pos.y = damp(h.pos.y, gy, 22, dt); }
   if (!h.ground) {
-    glide = (K.Space || K.tjump) && h.vy < -1 && h.stam > 0 && !h.clip && h.pos.y - gy > .6; if (glide) { h.stam -= 7 * dt; h.vy = damp(h.vy, -1.5, 7, dt); if (Math.random() < dt * 24) fx.p(h.pos.clone().add(V((Math.random() - .5) * 1.6, 1.2, (Math.random() - .5) * 1.6)), V(0, .6, 0), .7, .1, fx.pal.B); } else h.vy -= (h.clip === CLIPS.burst ? 0 : h.clip ? 9 : 20) * dt;
-    if (h.clip !== CLIPS.burst || h.clipT > 1.4) h.pos.y += h.vy * dt; if (h.pos.y <= gy) { h.pos.y = gy; if (h.vy < -7) { dust(h.pos, 18); G.shake = max(G.shake, .05); } h.ground = true; h.jumps = 0; h.vy = 0; h.flip = 0; } else if (mode === 'ground') mode = 'air';
+    glide = (K.Space || K.tjump) && h.vy < -1 && h.stam > 0 && !h.clip && h.pos.y - gy > .6; if (glide) { h.stam -= 7 * dt; h.vy = damp(h.vy, -1.5, 7, dt); if (Math.random() < dt * 24) fx.p(h.pos.clone().add(V((Math.random() - .5) * 1.6, 1.2, (Math.random() - .5) * 1.6)), V(0, .6, 0), .7, .1, fx.pal.B); } else h.vy -= (h.clip?.ult ? 0 : h.clip ? 9 : 20) * dt;
+    if (!h.clip?.ult || h.clipT > 1.4) h.pos.y += h.vy * dt; if (h.pos.y <= gy) { h.pos.y = gy; if (h.vy < -7) { dust(h.pos, 18); G.shake = max(G.shake, .05); } h.ground = true; h.jumps = 0; h.vy = 0; h.flip = 0; } else if (mode === 'ground') mode = 'air';
   }
   h.flip = max(0, h.flip - dt * 13); if (!m || !h.ground) h.stam = min(100, h.stam + (glide ? 0 : 22) * dt); else if (!(K.ShiftLeft || K.ShiftRight || K.tdash)) h.stam = min(100, h.stam + 22 * dt);
   h.speed = hypot(h.vel.x, h.vel.z); h.phase += dt * lerp(5, 12.4, smooth(0, 9, h.speed)) * smooth(.1, 1, h.speed); const foot = Math.floor(h.phase / PI); if (foot !== h.foot && mode === 'ground' && h.speed > 4.5 && !h.clip) dust(h.pos, 1); h.foot = foot;
   const armed = h.armT > 0 || G.enemies.some(e => !e.dead && e.state !== 'idle'); model.setArmed(!!armed);
   model.update(dt, { pos: h.pos, yaw: h.yaw, mode, speed: h.clip ? 0 : h.speed, phase: h.phase, vy: h.vy, armed, glide, clip: h.clip, clipT: h.clipT, flip: PI * 2 - h.flip, lean: h.lean, floor: gy, ground: groundAt, power: h.clip || h.dashT > 0 ? 1 : armed ? .35 : .12 });
-  model.bladePoints(bA, bB); fx.trail(!!h.clip && h.clip !== CLIPS.burst && h.clipT < h.clip.dur * .75, bA, bB, dt);
+  model.bladePoints(bA, bB); fx.trail(!!h.clip && !h.clip?.ult && h.clipT < h.clip.dur * .75, bA, bB, dt);
   for (const e of G.enemies) e.g.visible = !G.panel && !(e.dead && e.deadT > 1.3); // 장비창에서는 캐릭터만 보이게
   if (!G.panel && G.started) for (const e of G.enemies) e.update(dt, G); else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = 0;
-  updateShots(dt); if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
+  updateShots(dt); updateClones(dt); if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
 }
-let gp; function ghostParts() { if (!gp) { gp = []; model.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.visible) gp.push([o, false]); }); model.dyn.forEach(o => gp.push([o, true])); } return gp.filter(([o]) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }); }
+var gp; function ghostParts() { if (!gp) { gp = []; model.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.visible) gp.push([o, false]); }); model.dyn.forEach(o => gp.push([o, true])); } return gp.filter(([o]) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }); }
 let ptrDown = false; addEventListener('pointerup', e => { if (K.atk === e.pointerId) K.atk = 0; }); addEventListener('pointerdown', () => ptrDown = true, true); cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) K.atk = e.pointerId; });
 
 function camera(dt) {
@@ -178,9 +205,9 @@ function camera(dt) {
   if (!G.started) { const a = G.time * .05 + .55; const p = h.pos.clone().add(V(sin(a) * 3.4, 1.15, cos(a) * 3.4)); p.y = max(p.y, groundAt(p.x, p.z) + .4); cam.position.copy(p); const f = h.pos.clone().setY(h.pos.y + 1.12).sub(p), rt = V(-f.z, 0, f.x).normalize(); look.copy(h.pos).setY(h.pos.y + 1.12); if (VW > 800) look.addScaledVector(rt, -.95); cam.lookAt(look); camP.copy(p); return; }
   G.camYaw -= camD.x * s; G.camPitch = clamp(G.camPitch + camD.y * s * .85, -.5, 1.25); camD.x = camD.y = 0;
   if (G.lock) { const l = G.lock.pos; G.camYaw += angDiff(G.camYaw, atan2(l.x - h.pos.x, l.z - h.pos.z)) * (1 - Math.exp(-5 * dt)); G.camPitch = damp(G.camPitch, .27, 3, dt); }
-  let dist = G.dist, pitch = G.camPitch; G.shotCam = max(0, (G.shotCam || 0) - dt); if (h.clip === CLIPS.burst) { dist = h.clipT < 1.2 ? 4.4 : 8.5; pitch = h.clipT < 1.2 ? -.12 : .42; }
-  G.cd = damp(G.cd ?? dist, dist + smooth(6.5, 9.5, h.speed) * .9, 5, dt); G.cp = damp(G.cp ?? pitch, pitch, h.clip === CLIPS.burst ? 6 : 26, dt);
-  focus.copy(h.pos); focus.y += 1.38 + (h.clip === CLIPS.burst ? .6 : 0); look.x = damp(look.x, focus.x, 16, dt); look.z = damp(look.z, focus.z, 16, dt); look.y = damp(look.y, focus.y, 9, dt);
+  let dist = G.dist, pitch = G.camPitch; G.shotCam = max(0, (G.shotCam || 0) - dt); if (h.clip?.ult) { dist = h.clipT < h.clip.near ? 4.4 : 8.5; pitch = h.clipT < h.clip.near ? -.12 : .42; }
+  G.cd = damp(G.cd ?? dist, dist + smooth(6.5, 9.5, h.speed) * .9, 5, dt); G.cp = damp(G.cp ?? pitch, pitch, h.clip?.ult ? 6 : 26, dt);
+  focus.copy(h.pos); focus.y += 1.38 + (h.clip?.ult ? .6 : 0); look.x = damp(look.x, focus.x, 16, dt); look.z = damp(look.z, focus.z, 16, dt); look.y = damp(look.y, focus.y, 9, dt);
   const cp = cos(G.cp), d = V(sin(G.camYaw) * cp, -sin(G.cp), cos(G.camYaw) * cp); let L = G.cd; for (let i = 1; i <= 10; i++) { const q = look.clone().addScaledVector(d, -G.cd * i / 10); if (q.y < groundAt(q.x, q.z) + .22) { L = max(.9, G.cd * (i - 1) / 10 + .15); break; } }
   camP.copy(look).addScaledVector(d, -L); camP.y = max(camP.y, groundAt(camP.x, camP.z) + .24); cam.position.copy(camP); if (G.shake > 0) { const k = G.shake * .5; cam.position.add(V((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)); G.shake = max(0, G.shake - dt * .75); }
   cam.lookAt(look); cam.fov = damp(cam.fov, (VW < VH ? 62 : 46) + smooth(6.5, 9.5, h.speed) * 7, 5, dt); cam.updateProjectionMatrix();
@@ -189,7 +216,7 @@ function draw() {
   cam.updateMatrixWorld(); W.sky.position.copy(cam.position); const f = V(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize(); W.grassU.uC.value.copy(cam.position).addScaledVector(f, 13); W.grassU.uP.value.copy(hero.pos);
   const c = hero.pos.clone().addScaledVector(f, 9), q = 60 / 2048 * 4; c.x = Math.round(c.x / q) * q; c.y = Math.round(c.y / q) * q; c.z = Math.round(c.z / q) * q; W.sun.target.position.copy(c); W.sun.position.copy(c).addScaledVector(SUN, 70);
   sunView.value.copy(SUN).transformDirection(cam.matrixWorldInverse); const p = SUN.clone().multiplyScalar(500).add(cam.position).project(cam), vis = sunView.value.z < 0 ? smooth(-1.9, -.7, -max(abs(p.x), abs(p.y))) : 0; grade.uniforms.sun.value.set(p.x * .5 + .5, p.y * .5 + .5, vis);
-  grade.uniforms.hit.value = min(1, G.shake * 5); grade.uniforms.dim.value = damp(grade.uniforms.dim.value, hero.clip === CLIPS.burst && hero.clipT < 1.5 ? .38 : 0, 8, .016); comp.render();
+  grade.uniforms.hit.value = min(1, G.shake * 5); grade.uniforms.dim.value = damp(grade.uniforms.dim.value, hero.clip?.ult && hero.clipT < 1.5 ? .38 : 0, 8, .016); comp.render();
 }
 let last = 0, ft = 16, ftN = 0;
 function frame(now) {
