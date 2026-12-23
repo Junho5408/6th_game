@@ -77,7 +77,7 @@ export class Body {
       const g = sin(t * 2.1 + s.depth * .8 + X.x * 6) * .5 + .5; if (!s.front) { s.a.x += 2.4 * g * h * h; s.a.z += 1.3 * g * h * h; }
       s.a.lerp(T.copy(D).multiplyScalar(len).add(X), st); for (const c of s.skirt ? legs : s.sleeve ? this.sleeveCaps || caps : caps) push(s.a, c, s.skirt ? .05 : .012);
       if (this.hairBack && !s.front && !s.skirt && !s.sleeve) { T.copy(s.a).applyMatrix4(IU); if (T.z > this.hairBack) { T.z = this.hairBack; s.a.copy(T.applyMatrix4(this.J.upper.matrixWorld)); s.b.lerp(s.a, .3); } } // 뒷머리는 등 뒤에 머문다
-      T.subVectors(s.a, X).normalize(); const lim = s.sleeve ? .6 : s.skirt ? (s.depth ? .9 : .7) : s.front ? .93 : s.depth ? .72 : .8, d = T.dot(D); if (d < lim) { T.addScaledVector(D, -d).normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(D, lim); s.b.lerp(s.a, .5); } // 꺾임 한계: 머리가 얼굴을 덮지 않게
+      T.subVectors(s.a, X).normalize(); const lim = s.sleeve ? .6 : s.skirt ? (s.depth ? .9 : .7) : s.front ? .93 : this.hairBack ? .93 : s.depth ? .72 : .8, d = T.dot(D); if (d < lim) { T.addScaledVector(D, -d).normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(D, lim); s.b.lerp(s.a, .5); } // 꺾임 한계: 머리가 얼굴을 덮지 않게
       if (s.sleeve && this.armAxis) { const ax = this.armAxis[s.j.name.endsWith('L') ? 'L' : 'R'], f = T.dot(ax), m = .05 + .95 * smooth(.35, .8, -ax.y); if (f > m) { T.addScaledVector(ax, m - f).normalize(); s.b.lerp(s.a, .5); } } // 뻗은 팔에서 소매가 손을 덮지 않게
       s.a.copy(X).addScaledVector(T, len); T.applyQuaternion(QP.invert()); j.quaternion.setFromUnitVectors(s.dir, T); j.updateMatrixWorld(true);
     }
