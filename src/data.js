@@ -74,8 +74,26 @@ const COAT = [
     desc: '검게 물들이고 붉은 테를 두른 외투.', passive: '생명력이 크다',
     robe: 0x24232b, inner: 0x9a9aa8, trim: 0xa82234, sash: 0x141318, hem: 0xb02438, tint: 0xa89aa4, dye: true },
 ];
+// 벽하: 검 두 자루와 롱코트 두 벌
+const JADE = [
+  { id: 'byeogok', name: '벽옥검', hanja: '碧玉劍', stars: 5, atk: 116, cr: 0.1, cd: 0.18,
+    desc: '비취를 박은 곧은 검. 벤 자리에 푸른 안개가 남는다.', passive: '고르게 강하다',
+    core: 0xe6fff4, mid: 0x1fc795, edge: 0x0c5f78, blade: 0xcfe0da },
+  { id: 'geumha', name: '금하검', hanja: '金霞劍', stars: 5, atk: 98, cr: 0.05, cd: 0.1, regen: 1.6,
+    desc: '노을빛 금을 입힌 검. 휘두를수록 기운이 차오른다.', passive: '내공 회복 +60%',
+    core: 0xfff6d8, mid: 0xf0a83a, edge: 0xa8481c, blade: 0xe9dfca },
+];
+const LONG = [
+  { id: 'simrok', name: '심록 장포', hanja: '深綠長袍', stars: 5, hp: 320, def: 44, speed: 1.06,
+    desc: '짙은 청록 롱코트. 걸을 때마다 비취색 안감이 드러난다.', passive: '이동 속도 +6%',
+    robe: 0x1c2e31, inner: 0xb3aeb0, trim: 0xc79a4e, sash: 0x14141a, hem: 0x12a57e, lining: 0x0b4d42, leather: 0x15161b },
+  { id: 'hwayeong', name: '화영 장포', hanja: '花影長袍', stars: 4, hp: 480, def: 62, speed: 1.0,
+    desc: '상아빛 겉감에 포도주색 안감을 댄 예장.', passive: '생명력이 크다',
+    robe: 0xa39a8a, inner: 0x2a2730, trim: 0xc79a4e, sash: 0x1e1418, hem: 0xa3243c, lining: 0x6d1428, leather: 0x1c1518 },
+];
 export const CHARS = [
   { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },
   { id: 'gildong', name: '홍길동', hanja: '洪吉童', title: '팔도를 누비는 의적', desc: '분신과 함께 달려드는 도술 검객. 여덟 분신이 사방에서 몰아친다.', e: '분신술', q: ['팔도분신', '八道分身'], weapons: HWANDO, armors: MUBOK, hat: true },
   { id: 'taila', name: '타일라', hanja: 'TAILA', title: '별빛을 뽑는 검', desc: '빠르게 베고 낮게 멈추는 검객. 원작 모델: Partaevil (CC BY 4.0)', e: '성광참', q: ['유성검우', '流星劍雨'], weapons: STAR, armors: COAT },
+  { id: 'byeokha', name: '벽하', hanja: '碧霞', title: '푸른 노을의 호위무사', desc: '은발의 검객. 빠르게 베고 코트 자락이 가라앉기 전에 멈춘다. 얼굴 원작: Partaevil (CC BY 4.0), 변형함', e: '벽하참', q: ['비취검림', '翡翠劍林'], weapons: JADE, armors: LONG },
 ];
