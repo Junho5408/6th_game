@@ -59,40 +59,40 @@ function onHead(a, th, off) { const k = pow(max(1 - th / 1.1, 0), 2), r = pow(ma
 // 다발 하나: a0~a1 폭으로 가르마에서 시작해 이웃과 붙어 내려오다가 split부터 갈라져 y1에서 뾰족하게 모인다
 // lean: 끝이 옆으로 쏠리는 각, curl: 안으로 말림, up: 이웃 위로 겹치는 높이, th0>0: 중간에서 돋아나는 겉다발
 function sheet(a0, a1, y1, o = {}) {
-  const { off = .015, lean = 0, curl = 0, up = 0, split = .6, th0 = 0, t = .0045, id = 0, p = 2.6, slant = 0, flare = 0, n = 34, lap = 1.05 } = o, C = 12, c = (a0 + a1) / 2, hw = (a1 - a0) / 2, pos = [], uv = [], hn = [], fade = [], idx = [], R = C * 2 + 1;
+  const { off = .015, lean = 0, curl = 0, up = 0, split = .6, th0 = 0, t = .0045, id = 0, p = 2.6, slant = 0, flare = 0, n = 34, lap = 1.05 } = o, C = 12, c = (a0 + a1) / 2, hw = (a1 - a0) / 2, pos = [], uv = [], hn = [], fade = [], idx = [], fl = [], R = C * 2 + 1, W0 = hw * .115;
   const eq = eqAt(c), HL = (eq - th0) * .13, top = onHead(c, eq, off).y, D = top - y1, L = HL + D;
   for (let i = 0; i <= n; i++) {
     const v = i / n, s = v * L, k = max((v - split) / (1 - split), 0), grow = th0 ? smooth(0, .3, v) : 1, w = (1 - pow(k, p)) * lerp(1, lap, smooth(.1, .4, v)) * (th0 ? .25 + .75 * grow : 1), lay = th0 ? up * grow - .004 * (1 - grow) : up * smooth(.12, .45, v), lf = lean * pow(smooth(.25, 1, v), 1.5);
     for (let q = 0; q <= C * 2; q++) {
       const back = q > C, x = -cos((back ? C * 2 - q : q) / C * PI), a = c + lf + x * hw * w, e = eqAt(a), th = th0 + (e - th0) * min(s / HL, 1), d = max(s - HL, 0);
-      const h = off + lay + (back ? -.0016 : t * (1 - pow(x, 4)) * smooth(.12, .5, v) * (1 - pow(k, 3))), P = onHead(a, th, h), O = V(sin(a), 0, cos(a));
+      const h = off + lay + (back ? -.0016 : t * (1 - pow(x, 4)) * smooth(.12, .5, v) * (1 - pow(k, 3))) - .0013 * pow(x, 6) * (1 - smooth(split - .1, split + .15, v)), P = onHead(a, th, h), O = V(sin(a), 0, cos(a));
       P.y += slant * x * smooth(.35, 1, v) * w; if (d > 0) { const m = RZ * cos(e) / (RY * sin(e)); P.y -= d; P.addScaledVector(O, m * .026 * (1 - Math.exp(-d / .026)) + flare * sin(min(d / D, 1) * PI * .7) - curl * pow(d / D, 2.2)); }
       const N = V((P.x - SK.x) / RX ** 2, max((P.y - SK.y) / RY ** 2, -.5), (P.z - SK.z) / RZ ** 2).normalize(), edge = (1 - abs(x)) * hw * w * .115, f = .25 * (1 - Math.exp(-edge / .0062));
-      pos.push(P.x, P.y, P.z); hn.push(N.x, N.y, N.z); fade.push(back ? -1 : 1, smooth(split * .7, split + .1, v), P.y); uv.push(id + (back ? .5 + (x > 0 ? f : .5 - f) : x < 0 ? f : .5 - f) * .998, v);
+      pos.push(P.x, P.y, P.z); fl.push(x * W0, v, x); hn.push(N.x, N.y, N.z); fade.push(back ? -1 : 1, smooth(split * .7, split + .1, v), P.y); uv.push(id + (back ? .5 + (x > 0 ? f : .5 - f) : x < 0 ? f : .5 - f) * .998, v);
       if (i < n && q < C * 2) { const A = i * R + q, B = A + R; idx.push(A, B, A + 1, A + 1, B, B + 1); }
     }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   // 외곽선용 법선은 갈라진 끝에서만 다발 모양을 따르고, 음영용 법선(aN)은 늘 두상을 따른다
   const N = g.attributes.normal, col = new Float32Array(pos.length); for (let i = 0; i < N.count; i++) { const H = V(hn[i * 3], hn[i * 3 + 1], hn[i * 3 + 2]), r = V(N.getX(i), N.getY(i), N.getZ(i)), sg = fade[i * 3], f = fade[i * 3 + 1], q = H.clone().multiplyScalar(sg).lerp(r, f).normalize(); N.setXYZ(i, q.x, q.y, q.z); if (sg > 0) H.addScaledVector(r, .16 * f + .05).normalize(); col.set([H.x, H.y, H.z], i * 3); }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.userData.fl = fl; return g;
 }
 // 뒤로 넘겨 묶은 머리: 이마~귀 위~목덜미의 머리선에서 두상을 타고 묶은 자리로 모이는 면. [머리선 위치(SK 기준), 거쳐 가는 방향]
 const TIE = V(0, -.008, -.122), LINE = [[0, .045, .094, 0, 1.3, -.35], [.045, .04, .08, .45, 1.2, -.4], [.077, .012, .048, .95, .8, -.5], [.091, -.018, .022, 1.1, .3, -.5], [.096, -.018, -.014, 1.05, .1, -.7], [.095, -.062, -.034, .85, -.35, -.9], [.066, -.104, -.050, .42, -.7, -.9], [0, -.114, -.074, 0, -.8, -.9]];
 const lineAt = u => { const f = min(max(abs(u), 0), 1) * (LINE.length - 1), i = min(f | 0, LINE.length - 2), k = f - i, sg = u < 0 ? -1 : 1, G = j => LINE[min(max(j < 0 ? -j : j, 0), LINE.length - 1)], q = [0, 1, 2, 3, 4, 5].map(e => { const a = G(i - 1)[e] * (i < 1 && e % 3 === 0 ? -1 : 1), b = G(i)[e], c = G(i + 1)[e], d = i + 2 < LINE.length ? G(i + 2)[e] : G(LINE.length - 2)[e] * (e % 3 === 0 ? -1 : 1); return .5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k * k * k); }); return [V(q[0] * sg, q[1], q[2]), V(q[3] * sg, q[4], q[5])]; };
 function sweep(u0, u1, o = {}) {
-  const { off = .010, up = 0, t = .0022, id = 0, n = 40, lap = 1.04 } = o, C = 10, c = (u0 + u1) / 2, hw = (u1 - u0) / 2 * lap, pos = [], uv = [], hn = [], idx = [], R = C + 1, K = V((TIE.x - SK.x) / RX, (TIE.y - SK.y) / RY, (TIE.z - SK.z) / RZ).normalize(), P = [];
+  const { off = .010, up = 0, t = .0022, id = 0, n = 40, lap = 1.04 } = o, C = 10, c = (u0 + u1) / 2, hw = (u1 - u0) / 2 * lap, pos = [], uv = [], hn = [], idx = [], fl = [], R = C + 1, K = V((TIE.x - SK.x) / RX, (TIE.y - SK.y) / RY, (TIE.z - SK.z) / RZ).normalize(), P = [];
   for (let i = 0; i <= n; i++) for (let q = 0; q <= C; q++) {
     const v = i / n, x = -cos(q / C * PI); let u = c + x * hw; if (u > 1) u -= 2; if (u < -1) u += 2; const [S, M] = lineAt(u), d = V(S.x / RX, S.y / RY, S.z / RZ).normalize().multiplyScalar((1 - v) ** 2).addScaledVector(M.normalize(), 2 * v * (1 - v)).addScaledVector(K, v * v).normalize();
-    const h = off + (up + t * (1 - pow(x, 4))) * smooth(0, .22, v) * (1 - smooth(.8, 1, v)), e = V(SK.x + (RX + h) * d.x, SK.y + (RY + h) * d.y, SK.z + (RZ + h) * d.z), p = S.add(SK).lerp(e, smooth(-.06, .24, v)), g = pow(smooth(.62, 1, v), 1.3); p.lerp(V(TIE.x + .015 * sin(u * PI), TIE.y + .015 * cos(u * PI), TIE.z), g);
-    P.push(p); pos.push(p.x, p.y, p.z); hn.push(V(d.x / RX, d.y / RY, d.z / RZ).normalize());
+    const h = off + (up + t * (1 - pow(x, 4)) - .001 * pow(x, 6)) * smooth(0, .22, v) * (1 - smooth(.8, 1, v)), e = V(SK.x + (RX + h) * d.x, SK.y + (RY + h) * d.y, SK.z + (RZ + h) * d.z), p = S.add(SK).lerp(e, smooth(-.06, .24, v)), g = pow(smooth(.62, 1, v), 1.3); p.lerp(V(TIE.x + .015 * sin(u * PI), TIE.y + .015 * cos(u * PI), TIE.z), g);
+    P.push(p); pos.push(p.x, p.y, p.z); fl.push(x * hw * .24, v, x); hn.push(V(d.x / RX, d.y / RY, d.z / RZ).normalize());
     if (i < n && q < C) { const A = i * R + q, B = A + R; idx.push(A, B, A + 1, A + 1, B, B + 1); }
   }
   for (let i = 0; i <= n; i++) for (let q = 0; q <= C; q++) { const A = i * R, x = -cos(q / C * PI), w = P[A].distanceTo(P[A + C]) / 2, f = .25 * (1 - Math.exp(-(1 - abs(x)) * w / .0062)); uv.push(id + (x < 0 ? f : .5 - f) * .998, i / n); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal, col = [];
   let sg = 0; for (let i = 0; i < N.count; i++) sg += N.getX(i) * hn[i].x + N.getY(i) * hn[i].y + N.getZ(i) * hn[i].z; if (sg < 0) { for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; g.setIndex(idx); g.computeVertexNormals(); }
   for (let i = 0; i < N.count; i++) { const q = V(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i)).lerp(hn[i], .45).normalize(); col.push(q.x, q.y, q.z); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.userData.fl = fl; return g;
 }
 function hairGeo() {
   const L = []; let id = 1; const add = (a, b, y, o = {}) => L.push(sheet(a, b, y, { id: id++ % 90, ...o }));
@@ -104,7 +104,7 @@ function hairGeo() {
   add(.36, .78, .028, { lean: .24, up: .003, split: .4, slant: -.016, p: 3 }); add(.76, 1.12, .004, { lean: .06, split: .5, slant: -.008, p: 2.4 });
   // 얼굴 옆으로 내려와 턱 쪽으로 모이는 긴 가닥
   for (const s of [-1, 1]) { const f = (a, b, y, o) => add(...(s > 0 ? [a, b] : [-b, -a]), y, { ...o, lean: (o.lean || 0) * s }); f(1.06, 1.36, -.098, { off: .017, curl: .030, flare: .004, lean: -.10, split: .35, p: 1.9 }); f(1.0, 1.16, -.050, { off: .019, curl: .020, lean: -.06, split: .4, p: 2 }); }
-  const g = merge(L); g.setAttribute('aN', g.attributes.color); g.deleteAttribute('color'); return g;
+  const F = new Float32Array(L.reduce((a, q) => a + q.userData.fl.length, 0)); { let o = 0; for (const q of L) { F.set(q.userData.fl, o); o += q.userData.fl.length; } } const g = merge(L); g.setAttribute('aF', new THREE.BufferAttribute(F, 3)); g.setAttribute('aN', g.attributes.color); g.deleteAttribute('color'); return g;
 }
 
 export class Byeokha extends Hero {
@@ -124,19 +124,27 @@ export class Byeokha extends Hero {
       face: mk(0xe6d9dd, { ...r3, fColor: `{vec3 q=vR-vec3(0.,${f3(AT.head.y)},0.);float fr=step(.03,vR.z),ax=abs(q.x);
         float b=smoothstep(.074,.098,q.y+.016*smoothstep(.02,.07,ax))*fr;float sd=smoothstep(.054,.082,ax+max(-q.y,0.)*.35);float ch=smoothstep(-.03,-.056,q.y);
         vec3 k=mix(vec3(1.),vec3(.86,.74,.77),b);k*=mix(vec3(1.),vec3(.92,.79,.79),max(sd*(1.-b),ch*.6));
-        float ns=1.-smoothstep(.25,1.,length((q.xy-vec2(-.0014,.0165))/vec2(.0011,.0024)));k*=1.-vec3(.3,.45,.45)*ns*fr;float nb=1.-smoothstep(.0,1.,length((q.xy-vec2(-.0052,.0235))/vec2(.0042,.013)));k*=1.-vec3(.02,.06,.055)*nb*fr;diffuseColor.rgb*=k;if(diffuseColor.g<diffuseColor.r*.36&&q.y<.01)diffuseColor.rgb=mix(vec3(.69,.48,.43),vec3(.2,.065,.065),mO); // 입 안
+        float ns=1.-smoothstep(.25,1.,length((q.xy-vec2(-.0014,.0165))/vec2(.0011,.0024)));k*=1.-vec3(.3,.45,.45)*ns*fr;float nb=1.-smoothstep(.0,1.,length((q.xy-vec2(-.0052,.0235))/vec2(.0042,.013)));k*=1.-vec3(.02,.06,.055)*nb*fr;{vec2 e=vec2(vR.z+.0165,q.y-.040);float r=length(e/vec2(.0125,.021)),r2=length((e-vec2(-.002,-.003))/vec2(.0075,.0125));float er=step(.079,ax)*step(vR.z,.004);k*=1.-vec3(.10,.26,.25)*er*max((1.-smoothstep(.0,.16,abs(r-.95)))*step(-.012,e.y)*.8,1.-smoothstep(.55,1.05,r2));}diffuseColor.rgb*=k;if(diffuseColor.g<diffuseColor.r*.36&&q.y<.01)diffuseColor.rgb=mix(vec3(.69,.48,.43),vec3(.2,.065,.065),mO); // 입 안
         float mx=(q.x-.0004)/.0122,ml=abs(q.y+.0080-.0002*mx*mx);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.53,.47),(1.-smoothstep(.0008,.0011,ml))*step(abs(mx),1.)*fr*(1.-mO));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.085,.08),(1.-smoothstep(.00012,.0004,ml))*(1.-smoothstep(.55,1.,abs(mx)))*fr*(1.-mO)); // 다문 입의 선
         
         if((vU.x<.075||vU.x>.925)&&diffuseColor.b>=diffuseColor.r*.98){float g=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));diffuseColor.rgb=mix(vec3(.80,.81,.85),vec3(.42,.45,.60),smoothstep(.044,.0545,q.y))*g;}}`,
         fOut: `{vec3 q=vR-vec3(0.,${f3(AT.head.y)},0.);float fr=step(.06,vR.z);float h=1.-smoothstep(.2,1.,length((q.xy-vec2(.0009,.0218))/vec2(.0016,.0028)));outgoingLight+=vec3(.17,.16,.15)*h*fr;}`, map: tex('byeokha/face'), shade: '.50,.36,.24', edge: '.2' }), skin: mk(0xe2d5dc, { ...r3, fColor: `if(vR.y<${f3(N + .001)})diffuseColor.rgb=inC;else diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.64,.70),smoothstep(${f3(N + .012)},${f3(N + .04)},vR.y));`, map: tex('body'), shade: '.46,.34,.28', edge: '.4' }),
       glove: mk(0x111111, { ...r3, fColor: 'diffuseColor.rgb=lea;' + leatherC(lR), fOut: leatherO(lR) }),
-      ...Object.fromEntries(['hair', 'tress'].map(k => [k, mk(0x9ba6bd, { side: DS, shade: '.40,.32,.20', edge: '.4', ...r3, ...(k === 'hair' ? { noFlip: 1, vPars: 'varying vec3 vR;attribute vec3 aN;', vNormal: 'vec3 objectNormal=aN;' } : {}),
-        // 손그림 같은 면: 색은 거의 평평하고, 다발 경계의 가는 선과 위→아래 그러데이션만 남긴다
-        fPars: pars + 'varying vec3 vR;vec3 strand(vec2 u){float id=floor(u.x+.0005),c=cos(fract(u.x+.0005)*6.2832),a=1.-smoothstep(.12,.45,fwidth(c)*9.);return vec3(vn(vec2(c*1.6+id*7.3,u.y*.6)),mix(.5,vn(vec2(c*9.+id*13.,u.y*1.1)),a),abs(c));}',
-        fColor: `{vec3 s=strand(vU);float id=floor(vU.x+.0005);float lw=smoothstep(.15,.06,vR.y);vec3 c=diffuseColor.rgb;c*=mix(1.,mix(.93,1.05,smoothstep(.2,.8,s.x))*(.97+.06*fract(id*.618)),lw);float ln=smoothstep(.62,.82,s.y)*smoothstep(.25,.7,vU.y);c*=1.-.1*ln;if(id<99.5)c*=mix(vec3(1.06,1.06,1.07),vec3(.86,.87,.95),smoothstep(.45,1.,vU.y));
-          float fw=fwidth(s.z);c=mix(c,c*vec3(.5,.5,.6),smoothstep(.93-fw,.99,s.z)*smoothstep(.05,.4,vU.y)*.8*mix(.55,1.,lw));c=mix(c,c*vec3(.8,.8,.88),smoothstep(.35,1.,s.z)*.5*smoothstep(.15,.6,vU.y));if(id>99.5)c*=mix(vec3(1.),vec3(.82,.83,.88),lw);
-          float g=smoothstep(.17,-.12,vR.y);c*=mix(vec3(1.05,1.04,1.02),vec3(.8,.85,.93),g);float d=smoothstep(.02,-.14,vR.y);diffuseColor.rgb=mix(c,c*.45+lin*.8+vec3(.02,.05,.05),d*.5);}`,
-        fOut: `{${LIGHT}vec3 s=strand(vU),up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);float e=dot(Nn,up)+(s.x-.5)*.1*smoothstep(.15,.06,vR.y),f=smoothstep(.2,.7,dot(Nn,Vv));${k === 'hair' ? 'float ring=smoothstep(.5,.6,e)*(1.-smoothstep(.62,.78,e));' : 'float ring=smoothstep(.55,.85,s.x)*.5;'}outgoingLight+=vec3(.085,.09,.105)*ring*f*(.35+.65*shd)*(1.-step(99.,floor(vU.x+.0005))*smoothstep(.15,.06,vR.y));}` })])),
+      ...Object.fromEntries(['hair', 'tress'].map(k => [k, mk(0x9ba6bd, { side: DS, shade: '.40,.32,.20', edge: '.4', ...(k === 'hair' ? { noFlip: 1, vPars: 'varying vec3 vR,vF;attribute vec3 aN,aF;', vBegin: 'vR=position;vF=aF;', vNormal: 'vec3 objectNormal=aN;' } : { vPars: 'varying vec3 vR,vF;', vBegin: 'vR=position;vF=vec3((uv.x-.5)*.10,uv.y,cos(uv.x*12.566));' }),
+        // 결: 다발마다 끝에서 올라오거나 뿌리에서 내려오는 가는 갈래선(x)과 그 옆의 부드러운 그늘(y), 넓은 농담(z)
+        fPars: pars + `varying vec3 vR,vF;float h1(float n){return fract(sin(n*12.9898)*43758.547);}
+          vec3 flow(float id,float cw,float sd){float v=vF.y,q=vF.x/cw+id*3.71+sd+.16*sin(v*4.+id),n=floor(q),r=h1(n+id*17.+sd),k=h1(n*1.7+id*5.+sd),z=h1(n*2.3+id+sd);float d=fract(q)-.3-.4*r-.07*sin(v*5.+r*6.);
+            float t=k<.42?smoothstep(mix(.3,.7,z),1.,v):k>.74?(1.-smoothstep(mix(.12,.3,z),mix(.34,.72,z),v))*smoothstep(.0,.1,v):0.;float fw=fwidth(q),w=.05*t;
+            return vec3((1.-smoothstep(w,w+max(fw,.03)*1.2,abs(d)))*smoothstep(0.,.25,t)*(1.-smoothstep(.25,.7,fw)),smoothstep(0.,.02,d)*exp(-max(d,0.)*3.6)*smoothstep(0.,.4,t),vn(vec2(q*.8,v*1.3)));}`,
+        fColor: `{float id=floor(vU.x+.0005),v=vF.y,ed=abs(cos(fract(vU.x+.0005)*6.2832));vec3 a=flow(id,.0135,0.),b=flow(id,.0088,9.),c=diffuseColor.rgb;
+          c*=mix(.90,1.07,a.z)*(.96+.07*h1(id))*(1.+.05*vF.z);                                       // 다발마다 다른 밝기, 한쪽이 밝다
+          c*=mix(vec3(1.05,1.045,1.03),vec3(.62,.71,.86),smoothstep(.25,1.,v));                      // 끝으로 갈수록 깊어지는 색
+          c*=mix(vec3(.84,.85,.93),vec3(1.),smoothstep(0.,.16,v));                                   // 가르마 뿌리의 그늘
+          c=mix(c,c*vec3(.74,.75,.86),clamp(a.y*.8+b.y*.22,0.,1.));c=mix(c,c*vec3(.44,.45,.58),clamp(a.x*.85+b.x*.26,0.,1.));
+          float fw=fwidth(ed);c=mix(c,c*vec3(.5,.5,.62),smoothstep(.93-fw,.99,ed)*smoothstep(.05,.4,v)*.8);c=mix(c,c*vec3(.78,.79,.89),smoothstep(.3,1.,ed)*.55*smoothstep(.1,.6,v));
+          float d=smoothstep(.02,-.14,vR.y);diffuseColor.rgb=${k === 'hair' ? 'c' : 'mix(c,c*.6+lin*.5+vec3(.02,.04,.04),smoothstep(.45,1.,v)*.6)'};}`,
+        fOut: `{${LIGHT}float id=floor(vU.x+.0005);vec3 a=flow(id,.0135,0.),up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);float n1=vn(vec2(vF.x/.0045+id*7.,1.)),n2=vn(vec2(vF.x/.013+id*3.,4.));
+          float e=dot(Nn,up)+(n1-.5)*.13,f=smoothstep(.15,.65,dot(Nn,Vv));${k === 'hair' ? 'float ring=smoothstep(.40,.50,e)*(1.-smoothstep(.56,.72,e))*smoothstep(.25,.6,n2);' : 'float ring=smoothstep(.45,.7,n1)*smoothstep(.05,.15,vF.y)*(1.-smoothstep(.2,.4,vF.y))*.7;'}outgoingLight+=vec3(.125,.13,.14)*ring*f*(.35+.65*shd)*(1.-a.x);}` })])),
       // 몸판: 상아색 비단 블라우스 + 검은 가죽 코르셋
       robe: mk(0x111111, { ...r3, fColor: `{float y=vR.y-${f3(W)},a=atan(vR.x,vR.z-.01);if(vR.y>${f3(N + .002)}&&abs(vR.x)<.07)discard;float top=.098+.022*cos(a*2.)-.02*exp(-a*a*22.);
         if(y<top&&y>-.075){diffuseColor.rgb=lea*1.15;${leatherC(lR)}float sm=min(abs(abs(a)-.52),min(abs(abs(a)-1.05),abs(abs(a)-1.75)));float px=fwidth(a)*1.2;diffuseColor.rgb*=1.-.6*(1.-smoothstep(.006,.012+px,sm));float st=step(.5,fract(vR.y*170.))*(1.-smoothstep(.004,.008,abs(sm-.035)));diffuseColor.rgb+=tr*.35*st;if(y>top-.007)diffuseColor.rgb=tr*.75;}
