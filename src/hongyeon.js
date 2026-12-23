@@ -30,7 +30,7 @@ export class Hongyeon extends Hero {
     // 두 번째 의상은 다홍만 다른 색으로 물들인다. 옷 안쪽은 어두운 안감
     const DYE = '{vec3 c=diffuseColor.rgb;float k=smoothstep(.45,.75,(c.r-max(c.g,c.b))/max(c.r,.001))*dye;diffuseColor.rgb=mix(c,tint*dot(c,vec3(.5,.3,.2))*2.2,k);if(!gl_FrontFacing)diffuseColor.rgb=mix(vec3(.10,.010,.018),tint*.05,dye);}', silk = map => toon(0xffffff, { rim: 0, side: DS, shade: '.34,.24,.28', map, ...vR, fColor: 'diffuseColor.rgb*=.86;' + DYE, fOut: edge('.12') });
     const M = this.M = {
-      skin: toon(0xfff6f4, { rim: .05, shade: '.38,.24,.25', map: T.skin, ...vR, fColor: LID }), hand: toon(0xf3d6cc, { rim: .05, shade: '.38,.24,.25' }),
+      skin: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.skin, ...vR, fColor: LID }), hand: toon(0xeccfcf, { rim: .05, shade: '.38,.24,.25' }),
       front: silk(T.front), back: silk(T.back), black: toon(0x1b191d, { rim: .10, side: DS, shade: '.10,.09,.14', ...vR, fOut: edge('.10') }), boot: toon(0x17151a, { rim: .2 }), red: toon(0x8a1c22, { rim: .1 }), leaf: toon(0x8c161e, { rim: .2, side: DS, ...vR, fColor: DYE }),
       hair: toon(0xffffff, { rim: .04, shade: '.40,.30,.30', ...vR, fColor: HAIR }),
       gold: toon(0xc48f48, { rim: .3, metal: 1 }), lac: toon(0x1a1216, { rim: .6, gloss: 1.5 }), cord: toon(0x8a1a22, { rim: .3 }), blade: new THREE.MeshStandardMaterial(),
