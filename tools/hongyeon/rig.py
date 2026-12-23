@@ -17,7 +17,8 @@ SLV = [('sh', [(.300, .425, .150), (.268, .30, .145), (.248, .18, .14), (.236, .
 def hero(path, part):
     s = open(path).read(); M = json.loads(re.search(r'META ?= ?(\{.*?\});?\n', s, re.S).group(1)); R = base64.b64decode(re.search(r'DATA ?= ?[\'"`](.*?)[\'"`]', s, re.S).group(1)); p = M['parts'][part]; o, V = p['o'], p['v']
     return M, np.frombuffer(R, '<i2', V * 3, o[0]).reshape(-1, 3) / 16000, np.frombuffer(R, 'i1', V * 3, o[1]).reshape(-1, 3) / 127, np.frombuffer(R, '<i2', V * 2, o[2]).reshape(-1, 2) / 8000, np.frombuffer(R, 'u1', V * 4, o[3]).reshape(-1, 4), np.frombuffer(R, 'u1', V * 4, o[4]).reshape(-1, 4) / 255, np.frombuffer(R, '<u2', p['i'], o[5]).reshape(-1, 3).astype(int)
-import os; HM = hero(os.path.join(os.path.dirname(__file__), '../../model/heroine.js'), 'skin'); HB_ = {b[0]: A(*b[2:]) for b in HM[0]['bones']}; HK = 1.24
+import os; HM = hero(os.path.join(os.path.dirname(__file__), '../../model/heroine.js'), 'skin'); HB_ = {b[0]: A(*b[2:]) for b in HM[0]['bones']}; HK = 1.08
+def hshape1(p, W0, s): q = p - W0; x = abs(q[0]); k = max(x - .062, 0) * .14; return W0 + A(q[0] + s * k, q[1], q[2] * (1 - .13 * ss(.0, .03, x)))
 Q3 = {}
 def handpos(P, S): return ARM[S][2] + rot(conj(Q3[S]), (P - HB_['wr' + S]) * HK)
 ARM = {}
@@ -26,7 +27,7 @@ for S, s in (('L', 1), ('R', -1)):
     q1, q2, q3 = quat(el - sh, X), quat(wr - el, X), quat(tip - wr, X); Q3[S] = q3
     bone('cl' + S, 'upper', A(.03, .56, .165) * m); bone('sh' + S, 'cl' + S, sh, q1); bone('el' + S, 'sh' + S, el, q2); bone('wr' + S, 'el' + S, wr, q3)
     for F in ('Thumb', 'Index', 'Middle', 'Ring', 'Little'):
-        for k in range(3): bone(f'{F}{k}{S}', f'wr{S}' if k == 0 else f'{F}{k-1}{S}', handpos(HB_[f'{F}{k}{S}'], S), q3)
+        for k in range(3): bone(f'{F}{k}{S}', f'wr{S}' if k == 0 else f'{F}{k-1}{S}', handpos(hshape1(HB_[f'{F}{k}{S}'], HB_['wr' + S], s), S), q3)
     bone('hp' + S, 'hips', A(.103, -.02, .182) * m); bone('kn' + S, 'hp' + S, A(.114, -.44, .124) * m); bone('an' + S, 'kn' + S, A(.113, -.855, .095) * m)
     for c, (p, P) in enumerate(SLV):
         for k in range(4): bone(f'sleeve{c}{k}{S}', p + S if k == 0 else f'sleeve{c}{k-1}{S}', A(*P[k]) * m, q1 if p == 'sh' else q2)

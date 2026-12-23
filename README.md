@@ -50,12 +50,24 @@ python3 -m http.server 8000
 - `tools/sheet.html` 게임 모델로 캐릭터 시트용 그림을 찍는 페이지, 결과물은 `docs/gildong-sheet.webp`
 - `vendor/` Three.js r170 (MIT)
 
+## 디자인 검수
+
+캐릭터나 의상을 고칠 때마다 같은 구도로 찍어 검수 에이전트(`.claude/agents/design-reviewer.md`)에게 레퍼런스, 원화와 비교해 통과/반려를 판정받습니다.
+
+```bash
+python3 -m http.server 8123
+```
+
+```bash
+node tools/review/shots.js hongyeon shots
+```
+
 ## 캐릭터 모델
 
 운휘의 얼굴·머리·손·몸은 VRoid 프로젝트의 샘플 모델 '千駄ヶ谷篠'(Sendagaya Shino)를, 홍길동은 같은 곳의 'HairSample_Male'을 고쳐 만들었습니다.
 [OpenGameArt](https://opengameart.org/content/vroid-studio-cc0-models)에서 CC0로 배포되며, 파일에도 수정·재배포·상업적 이용 허용, 출처 표기 불필요로 적혀 있습니다. 의상은 이 프로젝트에서 새로 만들었습니다.
 
-홍연은 얼굴, 옷, 머리를 부위별로 따로 만들고 이 프로젝트에서 그린 원화의 무늬를 옷감에 입힌 것입니다(`tools/hongyeon/build.py`). 비율과 두상은 원화를 [TripoSG](https://github.com/VAST-AI-Research/TripoSG)(MIT)로 바꾼 입체(`tools/image3d/README.md`)를 참고했습니다.
+홍연은 얼굴, 옷, 머리를 부위별로 따로 만들고 이 프로젝트에서 그린 원화의 무늬를 옷감에 입힌 것입니다(`tools/hongyeon/build.py`). 얼굴 입체는 홍길동의 얼굴을, 손은 운휘의 손을 (둘 다 위 CC0 모델) 원화 비율에 맞춰 고친 것이고, 몸 비율은 원화를 [TripoSG](https://github.com/VAST-AI-Research/TripoSG)(MIT)로 바꾼 입체(`tools/image3d/README.md`)를 참고했습니다.
 
 타일라는 Partaevil의 ["Taila (Original work)"](https://sketchfab.com/3d-models/taila-original-work-8ae231b61fc34827be30e2a1edc5b811)를 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 조건으로 쓴 것입니다. 디자인은 원본 그대로이고, 뼈대 이름 정리, 텍스처 압축, 게임용 재질, 치마 속 반바지 색, 검을 바꾸거나 더했습니다. **이 캐릭터가 들어간 게임을 공개할 때는 이 출처 표기를 반드시 남겨야 합니다.** 원본 Blender 파일에서 다시 만들려면 (bpy, numpy, pillow 필요):
 

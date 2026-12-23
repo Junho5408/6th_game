@@ -7,7 +7,7 @@ L, ri, _ = MS.ray.intersects_location((AX + DR * .5).reshape(-1, 3), -DR.reshape
 P3 = AX + DR * np.nan_to_num(R0, nan=.08)[..., None]; col = rs(FC, fcp(P3)); hid = hairlike(col) & (YY > .745); hid = nd.binary_dilation(hid, iterations=1)
 # 두상 공식: 정수리는 타원체, 턱은 갸름하게, 목은 관
 # 얼굴 윤곽의 반너비: 얼굴 원화의 턱선을 그대로 잰 값
-JY, JW = [.6895, .6916, .6966, .7049, .716, .7298, .7437, .760, .795, .84, .88, .915, .945], [.001, .008, .0165, .0270, .0385, .0520, .0620, .0690, .0755, .0800, .081, .066, .012]
+JY, JW = [.6895, .6916, .6966, .7049, .716, .7298, .7437, .760, .795, .84, .88, .915, .945], [.001, .0098, .0190, .0297, .0415, .0545, .0632, .0690, .0755, .0800, .081, .066, .012]
 hwid = lambda y: np.interp(y, JY, JW)
 def skull(y, a):  # 턱은 앞이 둥근 U자 단면, 위로 갈수록 타원
     n = np.interp(y, [.70, .76], [2.05, 2.05]); d = np.where(np.cos(a) > 0, np.interp(y, [.686, .690, .694, .70, .74, .78, .82, .87, .91, .945], [.050, .078, .091, .097, .105, .102, .104, .101, .078, .012]), np.interp(y, [.68, .72, .76, .82, .87, .91, .945], [.042, .070, .095, .108, .104, .080, .012])); return ((abs(np.sin(a)) / hwid(y - .020 * ss(.45, 1.35, abs(a)) * (1 - ss(.735, .775, y)))) ** n + (abs(np.cos(a)) / d) ** n) ** (-1 / n)
@@ -23,8 +23,13 @@ RR += .0065 * np.exp(-((YY - .7585) / .010) ** 2) * np.exp(-(AZ / .10) ** 2) + .
 SK = AX + DR * RR[..., None]; SK[0] = SK[0].mean(0)
 def RS(y, a):
     y, a = np.broadcast_arrays(np.atleast_1d(np.asarray(y, float)), np.asarray(a, float)); return nd.map_coordinates(RR[::-1], [np.interp(y, yy[::-1], np.arange(NY)), (a + np.pi) / (2 * np.pi) * (NA - 1)], order=1, mode='nearest')
+EGG = .55
 # 피부 텍스처: 가로 = 방향(±100도), 세로 = 높이. 이목구비는 원화에서, 머리카락에 가린 곳은 반대쪽과 둘레 살색에서 가져온다
-TW, TH_ = 2048, 2048; ta = np.linspace(-1.75, 1.75, TW); ty = np.linspace(.95, .44, TH_); TA, TY = np.meshgrid(ta, ty); TR = nd.map_coordinates(RR[::-1], [np.interp(TY, yy[::-1], np.arange(NY)), (TA + np.pi) / (2 * np.pi) * (NA - 1)], order=1); TP = np.stack([HX0 * ss(.56, .66, TY) + TR * np.sin(TA), TY], -1)
+TW, TH_ = 2048, 2048; ta = np.linspace(-1.75, 1.75, TW); ty = np.linspace(.95, .44, TH_); TA, TY = np.meshgrid(ta, ty); TR = nd.map_coordinates(RR[::-1], [np.interp(TY, yy[::-1], np.arange(NY)), (TA + np.pi) / (2 * np.pi) * (NA - 1)], order=1); 
+exec(open(__file__.replace('build.py', 'head.py')).read())
+gy, ga = np.linspace(.94, .688, 253), np.linspace(-1.75, 1.75, 351); HR = hray(*np.meshgrid(gy, ga, indexing='ij')); ok_ = ~np.isnan(HR); JL = np.array([gy[ok_[:, j]].min() if ok_[:, j].any() else .80 for j in range(len(ga))]); JL = np.where(abs(ga) > 1.25, np.nan, JL); JL = np.interp(abs(ga), ga[175:301], np.fmin(JL[175:301], JL[175:49:-1])); JL = nd.gaussian_filter1d(JL, 1.5)   # 방향마다 턱선의 높이
+j_ = nd.distance_transform_edt(~ok_, return_distances=False, return_indices=True); HR = HR[j_[0], j_[1]]; HRf = lambda y, a: nd.map_coordinates(HR, [(.94 - np.asarray(y)) / .001, (np.asarray(a) + 1.75) / .01], order=1, mode='nearest'); JLf = lambda a: np.interp(a, ga, JL)
+NKT = nd.map_coordinates(NK[::-1], [np.interp(TY, yy[::-1], np.arange(NY)), (TA + np.pi) / (2 * np.pi) * (NA - 1)], order=1); TR = np.where(TY >= JLf(TA), HRf(TY, TA), np.where(TY > .665, NKT, TR)); TP = np.stack([HX0 * ss(.56, .66, TY) + TR * np.sin(TA), TY], -1)
 raw = rs(FC, fcp(TP)); t = raw; r_, g_, b_ = t[..., 2], t[..., 1], t[..., 0]; skin = (r_ > 205) & (g_ > 165) & (b_ > 150) & (r_ - g_ > 8) & (r_ - g_ < 60) & (b_ > g_ - 14) & (abs(TA) < 1.02)
 hr = hairlike(raw) & ~((r_ - g_ > 10) & (b_ > g_ - 9) & (r_ > 215)); skin &= ~nd.binary_dilation(hr, iterations=5); skin = nd.binary_erosion(skin, iterations=3)
 def smoothfill(img, ok, s0=10):  # 믿을 수 있는 색만 넓게 번지게 해 빈 곳을 채운다
@@ -36,7 +41,7 @@ sym = np.minimum(skin + skin[:, ::-1].astype(int), 1).astype(bool); both = np.wh
 FP = fcp(TP) * 920 / 2048; FX, FY_ = FP[..., 0], FP[..., 1]; X0 = float(fcp(A(HX0, .76))[0]) * 920 / 2048; SKC = med((abs(FX - 385) < 14) & (abs(FY_ - 425) < 14) & (TA < 0)); print('살색', SKC, '중심', X0)
 face_ = ss(.60, .64, TY)[..., None]; base = base * (1 - face_) + SKC * face_; dxp = abs(FX - X0)                 # 얼굴과 목은 고른 살색 하나로
 blush = (np.exp(-((dxp - 92) / 30) ** 2 - ((FY_ - 385) / 20) ** 2) * .55 + np.exp(-(dxp / 14) ** 2 - ((FY_ - 408) / 12) ** 2) * .25)[..., None]; base = base * (1 - blush * A(.13, .11, .015))
-aj = abs(TA); low_ = .660 + .034 * np.clip(aj / 1.25, 0, 1) ** 1.2; gap = np.where(TY < .6875, .01, neck(TY, TA) - skull(np.maximum(TY, .6885), TA)); sh = (ss(-.0010, .0010, gap) * (1 - ss(.735, .755, TY)) * ss(-.0010, .0010, TY - low_))[..., None]; base = base * (1 - sh * A(.215, .205, .125)); ln_ = (np.exp(-(gap / .0011) ** 2) * ss(.692, .696, TY) * (1 - ss(.728, .745, TY)))[..., None]; base = base * (1 - ln_ * A(.42, .40, .30))   # 턱 아래 그림자
+d_ = JLf(TA) - TY; sh = (ss(-.0004, .0012, d_) * (1 - ss(.026, .030, d_ + .012 * abs(TA))))[..., None]; base = base * (1 - sh * A(.215, .205, .125))   # 턱 아래 그림자
 # 이목구비: 화면 왼쪽(캐릭터 오른쪽) 눈이 온전하므로 그 절반을 거울로 쓴다. 코와 입술은 원화 그대로
 # 눈: 화면 오른쪽 눈의 바깥쪽과 왼쪽 눈의 안쪽이 머리카락에 가리지 않았다. 둘을 이어 온전한 눈 하나를 만들고 좌우에 쓴다
 cx = X0 + dxp; samp = lambda x, y_: rs(FC, np.stack([x, y_], -1) * 2048 / 920); eR, eL = samp(cx + (461.5 - X0), FY_), samp(461.5 - dxp, FY_); q_ = ss(508.5, 512.5, cx)[..., None]; E = eL * (1 - q_) + eR * q_
@@ -56,15 +61,48 @@ ch = (TY < .585) & (abs(TA) < 1.02) & nd.binary_erosion(~nd.binary_dilation(hr, 
 bx, bt, bb = [25, 33, 45, 62, 80, 98, 118], [305, 299.5, 296, 291.5, 288, 286.5, 288], [307, 308.5, 306.5, 301.5, 296, 291.5, 289]; tp, bt_ = (cv2.GaussianBlur(np.interp(dxp, bx, v).astype('f4'), (0, 0), 6) for v in (bt, bb))
 al = (ss(-.8, .8, FY_ - tp) * ss(-.8, .8, bt_ - FY_) * ss(24, 29, dxp) * (1 - ss(100, 118, dxp) * .8) * (dxp < 118) * (.72 + .28 * ss(30, 60, dxp)))[..., None]; T = T * (1 - al * .92) + A(116, 132, 156) * al * .92
 cv2.imwrite(OUT + '/skin.webp', np.clip(T, 0, 255).astype('u1'), [cv2.IMWRITE_WEBP_QUALITY, 90])
-v, n, f = grid(SK, True)
-# 얼굴 음영은 굴곡 대신 매끈한 달걀꼴의 방향을 따른다 (원화처럼 뺨과 턱에 얼룩이 지지 않게)
-pn = (v - A(HX0, .800, .135)) / A(.080, .125, .105) ** 2; pn /= np.linalg.norm(pn, axis=1, keepdims=True); k = (ss(-.002, .003, (skull(np.maximum(YY, .6885), AZ) - neck(YY, AZ)).ravel()) * ss(.690, .694, v[:, 1]) * .85)[:, None]; n = n * (1 - k) + pn * k; n /= np.linalg.norm(n, axis=1, keepdims=True); uv = np.stack([np.clip((AZ + 1.75) / 3.5, .001, .999), (.95 - YY) / .51], -1).reshape(-1, 2); keep = ~((np.abs(AZ) > 1.9) & (YY > .70)).reshape(-1)[f].all(1); put('skin', v, n, uv, trunkw(v), f)
-print('얼굴 좌우 끝', RS(.75, 1.57), '코끝', SK[np.argmin(abs(yy - .757)), NA // 2].round(3), '턱', SK[np.argmin(abs(yy - .70)), NA // 2].round(3))
-# 손
-M_, hp, hn, hu, hsi, hsw, hfa = HM; bn = [b[0] for b in M_['bones']]
+# 목과 가슴: 턱 안쪽까지 올라오는 관
+hy = .748; q_ = ss(.655, .675, YY); RN = RR * (1 - q_) + NK * q_; SN = AX + DR * RN[..., None]; SN = SN[YY[:, 0] < hy]; YN, AN = YY[YY[:, 0] < hy], AZ[YY[:, 0] < hy]; tuv = lambda a, y: np.stack([np.clip((a + 1.75) / 3.5, .001, .999), (.95 - y) / .51], -1).reshape(-1, 2)
+v, n, f = grid(SN, True); put('skin', v, n, tuv(AN, YN), trunkw(v), f)
+# 얼굴: 텍스처는 정면에서 비춘 것과 같은 자리를 읽는다
+def faceuv(V):
+    a = np.arctan2(V[:, 0] - HX0, V[:, 2] - .135); y = V[:, 1]; b = a.copy()
+    for _ in range(14): b = np.where(abs(a) < 1.0, np.arcsin(np.clip((V[:, 0] - HX0) / HRf(y, b), -.97, .97)), a)
+    ear = (abs(V[:, 0] - HX0) > .070) & (V[:, 2] < .152); b = np.where(ear, np.sign(b) * .95, b); y = np.where(ear, .765, y); return tuv(b, np.maximum(y, JLf(b) + .0006))
+hw = lambda V: (lambda w: (w.__setitem__((slice(None), B('head')), 1), w)[1])(Z(V)); hn_ = hnorm(HV, hF)
+egg = (HV - A(HX0, .800, .135)) / A(.080, .125, .105) ** 2; egg /= np.linalg.norm(egg, axis=1, keepdims=True); k = (EGG * ss(-.2, .15, hn_[:, 2]))[:, None]; hn_ = hn_ * (1 - k) + egg * k; hn_ /= np.linalg.norm(hn_, axis=1, keepdims=True); put('skin', HV, hn_, faceuv(HV), hw(HV), hF)
+for (V, F_), l in zip(EYES, (eyeL, eyeR)):
+    put('skin', V, np.tile(hn_[l].mean(0), (len(V), 1)), faceuv(V), hw(V), F_); P = HV[l]; s_ = np.sign(P[:, 0].mean() - HX0); x = abs(P[:, 0] - HX0); t = (x - x.min()) / (x.max() - x.min()); i_, o_ = P[x.argmin()], P[x.argmax()]; u_ = (P[:, 1] > i_[1] + (o_[1] - i_[1]) * t) & (t > .12); o = np.argsort(t[u_]); P, t = P[u_][o], t[u_][o]        # 속눈썹: 눈꺼풀에서 앞으로 나온 띠
+    tip = P + np.stack([s_ * .0030 * t ** 2, .0008 + .0022 * t, .0004 + .0040 * ss(.25, .75, t) * (1 - .4 * t)], 1); base_ = P + A(0, .0016, -.0004); G = np.stack([base_, (base_ + tip) / 2 + A(0, .0006, .0004), tip]); gv, gn, gf = grid(G); gn = np.tile(hn_[l].mean(0), (len(gv), 1)); put('lash', np.r_[gv, gv], np.r_[gn, gn], np.zeros((2 * len(gv), 2)), hw(np.r_[gv, gv]), np.r_[gf, gf[:, ::-1] + len(gv)])
+# 손: 운휘의 손(CC0)을 갸름하게 고치고 두 번 매끈하게 나눈다. uv는 손톱 자리(가로, 세로)
+M_, hp, hn, hu, hsi, hsw, hfa = HM; bn = [b[0] for b in M_['bones']]; W0 = HB_['wrL']; FG = ('Thumb', 'Index', 'Middle', 'Ring', 'Little'); lp = hp.copy(); fa = hfa[(hp[:, 0] > .50)[hfa].all(1)]
+u, i = np.unique(np.round(lp, 4), axis=0, return_inverse=True); i = i.ravel(); HW = np.zeros((len(u), NB)); 
+for k in range(4):
+    for a, (b, q_) in enumerate(zip(hsi[:, k], hsw[:, k])):
+        nm = bn[b]
+        if lp[a, 0] > .49 and q_ > 0: HW[i[a], B(nm if nm in idx else 'elL')] += q_
+HW /= np.maximum(HW.sum(1, keepdims=True), 1e-9); F = i[fa]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]; _, keep_ = np.unique(np.sort(F, 1), axis=0, return_index=True); F = F[np.sort(keep_)]
+cc = trimesh.graph.connected_components(np.vstack([F[:, [0, 1]], F[:, [1, 2]]])); big = max(cc, key=len); F = F[np.isin(F, big).all(1)]; us, F = np.unique(F, return_inverse=True); F = F.reshape(-1, 3); m_ = trimesh.Trimesh(u[us], F, process=False); P, HW, Fs = u[us], HW[us], F
+for _ in range(2):  # 위치와 가중치를 같은 규칙(면의 이어짐)으로 나눈다
+    C_ = np.hstack([P, HW, np.zeros((len(P), -(3 + HW.shape[1]) % 3))]); r_ = [trimesh.remesh.subdivide_loop(C_[:, q:q + 3], Fs, iterations=1) for q in range(0, C_.shape[1], 3)]; Fs = np.array(r_[0][1]); C_ = np.hstack([q[0] for q in r_]); P, HW = C_[:, :3], np.maximum(C_[:, 3:3 + HW.shape[1]], 0)
+nr = hnorm(P, Fs); huv = np.tile(A(3., -4.), (len(P), 1)); P0 = P.copy()
+for fi, Fn in enumerate(FG):
+    j = [HB_[f'{Fn}{k}L'] for k in range(3)]; own = HW[:, [B(f'{Fn}{k}L') for k in range(3)]].sum(1); d = (j[2] - j[1]) / np.linalg.norm(j[2] - j[1]); far = ((P0 - j[2]) @ d)[own > .6].max(); j.append(j[2] + d * far); L_ = np.cumsum([0] + [np.linalg.norm(j[k + 1] - j[k]) for k in range(3)])
+    c, s_ = np.zeros_like(P), np.zeros(len(P)); best = np.full(len(P), 9.)
+    for k in range(3): e = j[k + 1] - j[k]; t = np.clip((P0 - j[k]) @ e / (e @ e), 0 if k else -1, 1); q_ = j[k] + t[:, None] * e; dd = np.linalg.norm(P0 - q_, axis=1); m = dd < best; best[m] = dd[m]; c[m] = q_[m]; s_[m] = (L_[k] + t * np.linalg.norm(e))[m]
+    r = np.interp(s_, [L_[0], L_[0] + .45 * (L_[1] - L_[0]), L_[1], (L_[1] + L_[2]) / 2, L_[2], L_[2] + .6 * far, L_[3]], [1., .92, 1.03, .92, .97, .92, .96]) * (.95 if fi else .97); g_k = ss(.35, .9, own) * ss(L_[0] - .002, L_[0] + .006, s_); P = P + (c - P0) * ((1 - r) * g_k)[:, None]
+    up_ = A(0, 1, 0) if fi else np.cross(d, A(.3, .1, -.95)); up_ = up_ - d * (up_ @ d); up_ /= np.linalg.norm(up_); sd = np.cross(d, up_); hw_ = np.abs((P0 - c) @ sd)[(own > .9) & (s_ > L_[2]) & (s_ < L_[2] + far * .7)].max(); m = own > .5; facing = nr @ up_
+    huv[m, 0] = np.minimum(np.abs((P0 - c) @ sd) / (hw_ * (.80 if fi else .66)) + 2.5 * np.clip(.15 - facing, 0, 1), 3.9)[m]; huv[m, 1] = np.maximum((s_ - (L_[3] - far * .40)) / (far * .50), -4)[m]
+    if fi: kn = np.exp(-((P0 - (j[0] + A(.002, .006, 0))) ** 2 / A(.0085, .02, .0052) ** 2).sum(1)) * (nr[:, 1] > 0); P[:, 1] += .0022 * kn
+def hshape(p): q = p - W0; x = q[:, 0]; z = q[:, 2]; return W0 + np.stack([x + np.maximum(x - .062, 0) * .14, q[:, 1], z * (1 - .13 * ss(.0, .03, x))], 1)
+q = P - W0; rs_ = q[:, 0] < .004; mid = np.array([(q[rs_, k].max() + q[rs_, k].min()) / 2 for k in (1, 2)]); t = 1 - ss(.0, .042, q[:, 0]); P[:, 1:] -= mid * t[:, None]; P[:, 1:] = W0[1:] + (P[:, 1:] - W0[1:]) * (1 - .24 * (1 - ss(.004, .040, q[:, 0])))[:, None]     # 가는 손목
+P = hshape(P)
 for S, s in (('L', 1), ('R', -1)):
-    keepv = (hp[:, 0] * s > .50); fa = hfa[keepv[hfa].all(1)]; us = np.unique(fa); rm = np.zeros(len(hp), int); rm[us] = np.arange(len(us)); P = np.array([handpos(p, S) for p in hp[us]]); N_ = np.array([rot(conj(Q3[S]), a) for a in hn[us]]); w = Z(P)
-    for k in range(4):
-        for i, (b, q_) in enumerate(zip(hsi[us][:, k], hsw[us][:, k])):
-            if q_ > 0: nm = bn[b]; w[i, B(nm if nm in idx else 'el' + S)] += q_
-    put('hand', P, N_, np.tile([[.5, .5]], (len(P), 1)), w, rm[fa])
+    V = np.array([handpos(p * A(s, 1, 1), S) for p in P]); w = HW.astype('f4').copy()
+    if S == 'R':
+        w = Z(V)
+        for nm in list(idx):
+            if nm.endswith('L') and HW[:, idx[nm]].any(): w[:, idx[nm[:-1] + 'R']] = HW[:, idx[nm]]
+    F_ = Fs if s > 0 else Fs[:, ::-1]; n_ = hnorm(V, F_); put('hand', V, n_, huv, w, F_)
+    if (n_ * (V - V.mean(0))).sum() < 0: print('손 면이 뒤집힘', S)
+print('손', len(P), len(Fs))
