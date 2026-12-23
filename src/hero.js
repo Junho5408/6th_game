@@ -123,7 +123,8 @@ export class Chain {
       tmp.subVectors(p[i], p[i - 1]); const l = tmp.length() || 1e-5; p[i].copy(p[i - 1]).addScaledVector(tmp, seg / l);
       if (it === 2) for (const c of caps) pushOut(p[i], c, this.t);
       if (o.lead && it === 1) { const L = o.lead.p; if (i < L.length) p[i].lerp(tmp.subVectors(p[0], L[0]).multiplyScalar(1 - i / n * .35).add(L[i]), .35); } // 가닥이 흩어지지 않고 한 다발로 움직인다
-      if (o.side) { this.anchor.worldToLocal(tmp.copy(p[i])); if (tmp.x < o.side && tmp.z > -.03 && tmp.y > -.2) { tmp.x = o.side; this.anchor.localToWorld(p[i].copy(tmp)); } } // 얼굴 앞으로 넘어오지 않게
+      if (o.rise !== undefined && p[i].y > p[0].y + o.rise) p[i].y = lerp(p[i].y, p[0].y + o.rise, .3); // 꽁지머리가 뿔처럼 솟지 않게
+      if (o.side) { this.anchor.worldToLocal(tmp.copy(p[i])); const sg = Math.sign(o.side); if (tmp.x * sg < o.side * sg && tmp.z > -.03 && tmp.y > -.2) { tmp.x = o.side; this.anchor.localToWorld(p[i].copy(tmp)); } } // 얼굴 앞으로 넘어오지 않게
     }
   }
   draw(fwd) { const { p, fine, n } = this; if (this.o.soft) for (let i = 1; i < n - 1; i++) p[i].lerp(tmp.addVectors(p[i - 1], p[i + 1]).multiplyScalar(.5), this.o.soft); // 점 사이를 곡선으로 채워 꺾임을 없앰
