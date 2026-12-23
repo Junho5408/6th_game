@@ -91,9 +91,27 @@ const LONG = [
     desc: '꽃 그림자를 닮은 포도주색 망토를 두른 예장.', passive: '생명력이 크다',
     robe: 0x7a1c34, inner: 0xd6cbc4, trim: 0xc79a4e, sash: 0x1e1418, hem: 0xa3243c, lining: 0xdcaeb0, leather: 0x2c1f26 },
 ];
+// 홍연: 장죽 두 자루와 예복 두 벌
+const PIPE = [
+  { id: 'hongyeonjuk', name: '홍연죽', hanja: '紅煙竹', stars: 5, atk: 120, cr: 0.12, cd: 0.15,
+    desc: '먹칠한 대에 금 대통을 물린 긴 장죽. 불씨가 꺼지지 않는다.', passive: '고르게 강하다',
+    core: 0xfff0dc, mid: 0xff5a2c, edge: 0x7a1c3a, blade: 0x1a1216 },
+  { id: 'jayeonjuk', name: '자연죽', hanja: '紫煙竹', stars: 4, atk: 100, cr: 0.06, cd: 0.1, regen: 1.6,
+    desc: '보랏빛 연기가 감도는 장죽. 휘두를수록 기운이 차오른다.', passive: '내공 회복 +60%',
+    core: 0xf6e8ff, mid: 0xa860ff, edge: 0x3c1c70, blade: 0x1a1216 },
+];
+const PEONY = [
+  { id: 'moran', name: '모란 장포', hanja: '牡丹長袍', stars: 5, hp: 280, def: 38, speed: 1.05,
+    desc: '다홍 비단에 모란을 수놓은 장포. 원화 그대로의 차림이다.', passive: '이동 속도 +5%',
+    robe: 0x7a1c22, inner: 0xe6dccd, trim: 0xb98d4a, sash: 0x1b181c, hem: 0xb0302c },
+  { id: 'jaran', name: '자란 장포', hanja: '紫蘭長袍', stars: 4, hp: 460, def: 60, speed: 1.0,
+    desc: '같은 자수를 짙은 보랏빛으로 물들인 장포.', passive: '생명력이 크다',
+    robe: 0x4a2a6a, inner: 0xe6dccd, trim: 0xb98d4a, sash: 0x1b181c, hem: 0x6a3a96, tint: 0x5e2f8c },
+];
 export const CHARS = [
   { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },
   { id: 'gildong', name: '홍길동', hanja: '洪吉童', title: '팔도를 누비는 의적', desc: '분신과 함께 달려드는 도술 검객. 여덟 분신이 사방에서 몰아친다.', e: '분신술', q: ['팔도분신', '八道分身'], weapons: HWANDO, armors: MUBOK, hat: true },
   { id: 'taila', name: '타일라', hanja: 'TAILA', title: '별빛을 뽑는 검', desc: '빠르게 베고 낮게 멈추는 검객. 원작 모델: Partaevil (CC BY 4.0)', e: '성광참', q: ['유성검우', '流星劍雨'], weapons: STAR, armors: COAT },
   { id: 'byeokha', name: '벽하', hanja: '碧霞', title: '푸른 노을의 호위무사', desc: '은발의 발도술 검객. 스쳐 지나간 뒤 칼을 넣는 순간 베인 자국이 터진다. 얼굴 원작: Partaevil (CC BY 4.0), 변형함', e: '벽하참', q: ['비취검림', '翡翠劍林'], weapons: JADE, armors: LONG },
+  { id: 'hongyeon', name: '홍연', hanja: '紅煙', title: '붉은 연기를 부리는 이', desc: '긴 장죽을 휘두르는 연기술사. 불씨가 지나간 자리에 붉은 연기가 남는다.', e: '홍연파', q: ['만개홍련', '滿開紅蓮'], weapons: PIPE, armors: PEONY },
 ];

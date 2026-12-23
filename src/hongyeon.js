@@ -1,0 +1,50 @@
+// 홍연(紅煙): 장죽의 연기술사. 원화에서 뽑은 3D 모델(tools/image3d)에 뼈대를 넣은 캐릭터
+import * as THREE from 'three';
+import { V, sin, cos, PI, max, min, abs, pow, lerp, clamp, smooth, damp, patch, toon, mesh, lathe } from './util.js';
+import { loadModel } from './body.js';
+import { Hero, Chain, CLIPS } from './hero.js';
+import { edge, DS, f3 } from './cloth.js';
+import * as DATA from '../model/hongyeon/hongyeon.js';
+
+const map = new THREE.TextureLoader().load(new URL('../model/hongyeon/tex.webp', import.meta.url).href); map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+
+// 눈은 텍스처에 그려져 있으므로, 눈꺼풀을 셰이더로 덧그려 감는다
+const LID = `if(lid>.01&&vR.z>.06&&vR.y>1.590&&vR.y<1.625){float r=step(0.,vR.x),u=(vR.x-mix(-.0325,.0415,r))/.0235;float k=1.-u*u;if(k>0.){float top=1.6100+.0065*k,low=1.6035-.0040*k,y=mix(top,low,lid);float a=smoothstep(.0,.25,k);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.52,.47),smoothstep(y-.0006,y+.0004,vR.y)*(1.-smoothstep(top-.0004,top+.0016,vR.y))*a);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.008,.010),(1.-smoothstep(.0007,.0015,abs(vR.y-y)))*a*smoothstep(.05,.4,lid));}}`;
+// 소매가 넓어서 팔이 가슴을 가로지르는 각도를 줄인다
+const arm = p => ({ ...p, ...(p.shR ? { shR: [p.shR[0], min(p.shR[1], p.shR[1] * .45), p.shR[2]] } : {}), ...(p.shL ? { shL: [p.shL[0], max(p.shL[1], p.shL[1] * .45), p.shL[2]] } : {}) }), WIDE = Object.fromEntries(Object.entries(CLIPS).map(([k, c]) => [k, { ...c, keys: c.keys.map(([t, p]) => [t, arm(p)]) }]));
+
+export class Hongyeon extends Hero {
+  constructor(parent) { super(parent, loadModel(DATA, 'hongyeon/')); this.mood = .6; this.clips = WIDE; this.bodyR.drape = .35; this.bodyR.weight = 2.2; }
+  stand(t, br) { // 장죽을 느슨하게 들고, 한 팔은 소매를 늘어뜨린다
+    return { hips: [0, .20, .05], spine: [-.02, -.09, -.05], chest: [-.03 + br * .02, -.07, -.02], head: [.03 + sin(t * .5) * .02, .04 + sin(t * .31) * .10, .05], shR: [-.34 + br * .01, 0, -.50], elR: [-1.55, 0, -.25], wrR: [.30, -.6, -.10], shL: [.04, 0, .52 + br * .01], elL: [-.32, 0, -.10], wrL: [.08, 0, -.05], hpR: [-.05, -.2, -.04], knR: [.12, 0, 0], anR: [-.04, 0, 0], hpL: [.03, .14, .02], off: [.008, -.004 + br * .005, 0] };
+  }
+  build(scene, AT, J) {
+    const U = this.hemU = { hP: { value: 1 }, rimC: { value: new THREE.Color(0xffa070) }, tint: { value: new THREE.Color(1, 1, 1) }, dye: { value: 0 }, lid: { value: 0 } }, B = this.bodyR;
+    const M = this.M = {
+      all: toon(0xffffff, { rim: 0, side: DS, shade: '.34,.24,.28', map, uniforms: U, vPars: 'varying vec3 vR;', vBegin: 'vR=position;', fPars: 'varying vec3 vR;uniform float hP,dye,lid;uniform vec3 rimC,tint;', fColor: LID + 'diffuseColor.rgb*=.80;{vec3 c=diffuseColor.rgb;float k=smoothstep(.45,.75,(c.r-max(c.g,c.b))/max(c.r,.001))*dye*max(step(vR.y,1.48),step(.088,abs(vR.x)));float l=dot(c,vec3(.5,.3,.2));diffuseColor.rgb=mix(c,tint*l*2.2,k);if(!gl_FrontFacing)diffuseColor.rgb=vec3(.050,.010,.016);}', fOut: edge('.12') }),
+      gold: toon(0xd8a04c, { rim: .3, metal: 1 }), lac: toon(0x1a1216, { rim: .6, gloss: 1.5 }), cord: toon(0x8a1a22, { rim: .3 }), blade: new THREE.MeshStandardMaterial(),
+    };
+    const o = B.add(this.mdl.geometry('all'), M.all, true, true); o.children[0].material.uniforms.w.value = .0013; M.all.userData.out.uniforms.col.value = new THREE.Color(.05, .02, .025);
+    this.dyn.push(...B.meshes); this.pipe(scene, J);
+  }
+  pipe(scene, J) { // 장죽: 먹칠한 대, 금 물부리와 대통, 대통 속의 불씨
+    const { M } = this, P = this.sword = new THREE.Group(), z = g => g.rotateX(PI / 2); P.position.set(.006, -.075, .012); J.wrR.add(P);
+    mesh(z(lathe([[.0068, -.34], [.0074, .0], [.0070, .60]], 1, 14)), M.lac, P); mesh(z(lathe([[.0022, -.46], [.0048, -.455], [.0052, -.40], [.0086, -.37], [.0090, -.33], [.0068, -.325]], 1, 16)), M.gold, P); mesh(z(lathe([[.0070, .58], [.0100, .585], [.0100, .615], [.0080, .66], [.0086, .71], [.0066, .725]], 1, 16)), M.gold, P); for (const y of [-.10, .14, .36]) mesh(z(lathe([[.0068, y], [.0090, y + .003], [.0090, y + .012], [.0068, y + .015]], 1, 14)), M.gold, P);
+    const bowl = this.bowl = new THREE.Group(); bowl.position.set(0, .004, .712); P.add(bowl); mesh(lathe([[.004, -.008], [.012, .0], [.0185, .018], [.0195, .034], [.0165, .035], [.0145, .025], [.001, .022]], 1, 22), M.gold, bowl); this.coal = mesh(new THREE.SphereGeometry(.0138, 12, 8).scale(1, .45, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .75, .16) }), bowl, [0, .026, 0], false);
+    const smoke = ph => patch(new THREE.MeshBasicMaterial({ color: 0xe6dfe6, transparent: true, depthWrite: false, side: DS }), { fColor: `{float e=abs(cos(vU.x*6.2832)),v=vU.y,n=vn(vec2(vU.x*9.+${f3(ph)},v*7.-uTime*.9));diffuseColor.a=.55*pow(1.-e*e,.8)*smoothstep(0.,.05,v)*pow(1.-v,1.3)*(.35+.9*n);}` });
+    for (const [x, l, w, t, ph] of [[0, .75, .030, .3, 0], [.004, .55, .020, -.2, 2.1], [-.004, .95, .044, .1, 4.4]]) { const c = new Chain(scene, bowl, [x, .034, 0], 20, l, w, .001, smoke(ph), { dir: [t, 1, 0], stiff: .02, soft: .4, g: -4.2, air: 2.2, wf: u => .12 + 1.4 * u }); c.mesh.castShadow = false; c.mesh.children.forEach(o => o.visible = false); this.chains.push(c); }
+    this.chains.push(this.tassel = new Chain(scene, P, [0, -.006, -.12], 9, .19, .0042, .0042, M.cord, { stiff: .05, wf: u => u < .35 ? .4 : u < .45 ? 1.9 : 1.5 + u }));
+  }
+  setArmed() { if (this.armed) return; this.armed = true; this.bodyR.pose('R', [.75, .85, .95, 1], .8); this.bodyR.pose('L', [.10, .16, .22, .28], .15); }
+  setGear(w, a) { const u = this.hemU; u.rimC.value.set(w.mid).lerp(new THREE.Color(1, 1, 1), .25); u.dye.value = a.tint ? 1 : 0; u.tint.value.set(a.tint ?? 0xffffff); this.coal.material.color.set(w.mid).multiplyScalar(2.4); }
+  update(dt, s) { // 소매가 몸통과 허벅지를 파고들지 않게
+    const C = this.bodyR.sleeveCaps ||= [.150, .135, .135].map(r => ({ a: V(), b: V(), r })), J = this.J; J.hips.getWorldPosition(C[0].a); J.upper.getWorldPosition(C[0].b); ['R', 'L'].forEach((q, i) => { J['hp' + q].getWorldPosition(C[i + 1].a); J['kn' + q].getWorldPosition(C[i + 1].b); });
+    super.update(dt, s);
+  }
+  express(dt, s) { // 눈 깜빡임, 맞거나 쓰러지면 감는다
+    this.blink -= dt; if (this.blink < -.17) this.blink = 2 + Math.random() * 3.4; const u = this.hemU.lid, b = this.blink; u.value = s.mode === 'dead' ? damp(u.value, 1, 8, dt) : s.mode === 'hurt' ? damp(u.value, .7, 20, dt) : b < 0 ? sin(clamp(-b / .17) * PI) : damp(u.value, 0, 20, dt);
+  }
+  skinCloth() { }
+  bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .12)); this.sword.localToWorld(b.set(0, 0, .86)); }
+}

@@ -21,7 +21,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'hig
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 900), W = buildWorld(scene), fx = new FX(scene);
 const save = k => { try { return localStorage.getItem(k); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 // 인물: 고른 사람만 바로 만들고, 나머지는 처음 부를 때 만든다
-const models = {}, makeModel = async id => models[id] ||= id === 'gildong' ? new (await import('./gildong.js')).Gildong(scene) : id === 'taila' ? new (await import('./taila.js')).Taila(scene) : id === 'byeokha' ? new (await import('./byeokha.js')).Byeokha(scene) : new Hero(scene);
+const models = {}, makeModel = async id => models[id] ||= id === 'gildong' ? new (await import('./gildong.js')).Gildong(scene) : id === 'taila' ? new (await import('./taila.js')).Taila(scene) : id === 'byeokha' ? new (await import('./byeokha.js')).Byeokha(scene) : id === 'hongyeon' ? new (await import('./hongyeon.js')).Hongyeon(scene) : new Hero(scene);
 let char = CHARS.find(c => c.id === save('ug.c')) || CHARS[0], model = await makeModel(char.id).catch(e => { console.error(e); char = CHARS[0]; return makeModel(char.id); });
 
 /* ---------- 후처리: 블룸 + 빛내림 + 색보정 ---------- */
@@ -69,7 +69,7 @@ G.warn = e => { sfx('warn'); fx.burst(e.pos.clone().setY(e.pos.y + 2.3), 10, 1.4
 const K = {}, mv = { x: 0, y: 0 }; let locked = false, drag = null; const camD = { x: 0, y: 0 };
 const press = a => { if (!G.started) return; if (a === 'gear') return setPanel(!G.panel); if (G.panel || hero.dead) return; ({ atk: () => hero.buf = .28, dash, jump, e: skillE, q: skillQ, lock: toggleLock })[a]?.(); };
 const KEY = { ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyE: 'e', KeyQ: 'q', Tab: 'lock', KeyC: 'gear', KeyJ: 'atk' };
-addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (G.started && /^Digit[1234]$/.test(e.code)) G.swap(+e.code[5] - 1); if (e.code === 'KeyH' && G.started) G.setHat(!G.hat); if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
+addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (G.started && /^Digit[1-5]$/.test(e.code)) G.swap(+e.code[5] - 1); if (e.code === 'KeyH' && G.started) G.setHat(!G.hat); if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
 addEventListener('keyup', e => K[e.code] = 0); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
 const cv = $('c'), lockPtr = () => { if (!touch) try { cv.requestPointerLock()?.catch?.(() => 0); } catch { } };
 document.addEventListener('pointerlockchange', () => locked = document.pointerLockElement === cv);

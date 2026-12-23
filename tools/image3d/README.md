@@ -8,4 +8,10 @@
 4. `al.py`, `proj.py` 앞·뒤·얼굴 원화를 메시에 맞추고 입힌다. 안 보이는 옆면은 채운다
 5. `dm.py`, `bake.py` 6만 4천 면으로 줄이고 4096 텍스처를 굽는다
 
-결과: `model/hongyeon/model.bin`(위치, 면, 법선, UV), `tex.webp`. 뼈대는 아직 없다.
+6. `rig.py` 뼈 181개(몸, 손가락, 소매 6줄, 치마 12줄, 뒷머리 5줄)를 넣고 가중치를 계산한다. 서로 붙어 나온 소매·몸·머리를 떼고, 원화에 없는 옷 안쪽을 안감 색으로 덮는다
+
+```bash
+python rig.py <작업 폴더> model/hongyeon/hongyeon.js
+```
+
+작업 폴더에는 5단계의 `low2.npz`, `tex.png`와 부위 이름표 `k.npy`(원본 메시 `col.npz`의 `kind`를 가장 가까운 점으로 옮긴 것)가 있어야 한다. 결과는 `hongyeon.js`(모델, 뼈, 가중치)와 `tex.webp`다. 게임에서는 `src/hongyeon.js`가 읽는다.
