@@ -51,11 +51,11 @@ function bootGeo(AT, side) {
 }
 
 /* ---------- 머리카락: 가마에서 두상을 타고 흘러내리는 다발들 (머리 관절 기준) ---------- */
-const SK = V(0, .078, .002), RX = .099, RY = .138, RZ = .108;
+const SK = V(0, .078, .002), RX = .102, RY = .131, RZ = .109;
 // 두상을 감싸는 이어진 면. a: 방향(0=앞, +=왼쪽), th: 가르마에서 내려온 각, off: 두께층
 const PART = V(sin(.5), 0, cos(.5)).multiplyScalar(.5);
 const eqAt = a => lerp(1.12, 1.42, smooth(.55, 1.25, abs(a > PI ? a - PI * 2 : a))); // 앞머리는 이마 위에서 두상을 벗어난다
-function onHead(a, th, off) { const k = pow(max(1 - th / 1.1, 0), 2), u = V(sin(th) * sin(a), cos(th), sin(th) * cos(a)).addScaledVector(PART, k).normalize(); return V(SK.x + (RX + off) * u.x, SK.y + (RY + off) * u.y, SK.z + (RZ + off) * u.z); }
+function onHead(a, th, off) { const k = pow(max(1 - th / 1.1, 0), 2), r = pow(max(sin(th), 0), .88), u = V(r * sin(a), cos(th), r * cos(a)).addScaledVector(PART, k); u.multiplyScalar(lerp(1, 1 / u.length(), k)); return V(SK.x + (RX + off) * u.x, SK.y + (RY + off) * u.y, SK.z + (RZ + off) * u.z); }
 // 다발 하나: a0~a1 폭으로 가르마에서 시작해 이웃과 붙어 내려오다가 split부터 갈라져 y1에서 뾰족하게 모인다
 // lean: 끝이 옆으로 쏠리는 각, curl: 안으로 말림, up: 이웃 위로 겹치는 높이, th0>0: 중간에서 돋아나는 겉다발
 function sheet(a0, a1, y1, o = {}) {
@@ -111,10 +111,10 @@ export class Byeokha extends Hero {
         float b=smoothstep(.074,.098,q.y+.016*smoothstep(.02,.07,ax))*fr;float sd=smoothstep(.054,.082,ax+max(-q.y,0.)*.35);float ch=smoothstep(-.03,-.056,q.y);
         vec3 k=mix(vec3(1.),vec3(.86,.74,.77),b);k*=mix(vec3(1.),vec3(.92,.79,.79),max(sd*(1.-b),ch*.6));
         float ns=1.-smoothstep(.25,1.,length((q.xy-vec2(-.0014,.0112))/vec2(.0011,.0024)));k*=1.-vec3(.3,.45,.45)*ns*fr;float nb=1.-smoothstep(.0,1.,length((q.xy-vec2(-.0052,.018))/vec2(.0042,.013)));k*=1.-vec3(.02,.06,.055)*nb*fr;diffuseColor.rgb*=k;if(diffuseColor.g<diffuseColor.r*.36&&q.y<.01)diffuseColor.rgb=mix(vec3(.69,.48,.43),vec3(.2,.065,.065),mO); // 입 안
-        float mx=(q.x-.0004)/.0122,ml=abs(q.y+.0073-.0002*mx*mx);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.53,.47),(1.-smoothstep(.0006,.0009,ml))*step(abs(mx),1.)*fr*(1.-mO));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.085,.08),(1.-smoothstep(.00012,.0004,ml))*(1.-smoothstep(.55,1.,abs(mx)))*fr*(1.-mO)); // 다문 입의 선
+        float mx=(q.x-.0004)/.0122,ml=abs(q.y+.0099-.0002*mx*mx);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.53,.47),(1.-smoothstep(.0008,.0011,ml))*step(abs(mx),1.)*fr*(1.-mO));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.24,.085,.08),(1.-smoothstep(.00012,.0004,ml))*(1.-smoothstep(.55,1.,abs(mx)))*fr*(1.-mO)); // 다문 입의 선
         
         if((vU.x<.075||vU.x>.925)&&diffuseColor.b>=diffuseColor.r*.98){float g=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));diffuseColor.rgb=mix(vec3(.80,.81,.85),vec3(.42,.45,.60),smoothstep(.044,.0545,q.y))*g;}}`,
-        fOut: `{vec3 q=vR-vec3(0.,${f3(AT.head.y)},0.);float fr=step(.06,vR.z);float h=1.-smoothstep(.2,1.,length((q.xy-vec2(.0009,.0165))/vec2(.0016,.0028)));outgoingLight+=vec3(.17,.16,.15)*h*fr;}`, map: tex('byeokha/face'), shade: '.50,.36,.24', edge: '.2' }), skin: mk(0xe2d5dc, { ...r3, fColor: `if(vR.y<${f3(N + .001)})diffuseColor.rgb=inC;else diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.80,.84),smoothstep(${f3(N + .012)},${f3(N + .04)},vR.y));`, map: tex('body'), shade: '.46,.34,.28', edge: '.4' }),
+        fOut: `{vec3 q=vR-vec3(0.,${f3(AT.head.y)},0.);float fr=step(.06,vR.z);float h=1.-smoothstep(.2,1.,length((q.xy-vec2(.0009,.0165))/vec2(.0016,.0028)));outgoingLight+=vec3(.17,.16,.15)*h*fr;}`, map: tex('byeokha/face'), shade: '.50,.36,.24', edge: '.2' }), skin: mk(0xe2d5dc, { ...r3, fColor: `if(vR.y<${f3(N + .001)})diffuseColor.rgb=inC;else diffuseColor.rgb*=mix(vec3(1.),vec3(.74,.64,.70),smoothstep(${f3(N + .012)},${f3(N + .04)},vR.y));`, map: tex('body'), shade: '.46,.34,.28', edge: '.4' }),
       glove: mk(0x111111, { ...r3, fColor: 'diffuseColor.rgb=lea;' + leatherC(lR), fOut: leatherO(lR) }),
       ...Object.fromEntries(['hair', 'tress'].map(k => [k, mk(0x9ba6bd, { side: DS, shade: '.40,.32,.20', edge: '.4', ...r3, ...(k === 'hair' ? { noFlip: 1, vPars: 'varying vec3 vR;attribute vec3 aN;', vNormal: 'vec3 objectNormal=aN;' } : {}),
         // 손그림 같은 면: 색은 거의 평평하고, 다발 경계의 가는 선과 위→아래 그러데이션만 남긴다
@@ -151,12 +151,12 @@ export class Byeokha extends Hero {
     // 앞머리 너머로 눈과 눈썹이 비친다: 깊이를 5.5cm 앞당겨 앞머리는 뚫되 손이나 머리 뒤쪽은 뚫지 못하게 한다
     const [up, lo] = this.mdl.META.lid, poly = c => c.reduce((a, k) => a ? `(${a}*t+(${k.toFixed(5)}))` : `(${k.toFixed(5)})`, ''), veils = []; const veil = (m, clip) => { m = m.clone(); m.opacity = .42; m.onBeforeCompile = s => { s.vertexShader = 'varying vec2 vE;varying float vF;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvE=vec2(abs(position.x),position.y-${f3(this.AT.head.y)});`).replace('#include <project_vertex>', '#include <project_vertex>\n{vec3 fw=vec3(0.,0.,1.);\n#ifdef USE_SKINNING\nfw=mat3(skinMatrix)*fw;\n#endif\nvF=smoothstep(.42,.72,dot(normalize(normalMatrix*fw),normalize(-mvPosition.xyz)));vec4 q=projectionMatrix*(mvPosition+vec4(0.,0.,.055,0.));gl_Position.z=q.z/q.w*gl_Position.w;}');
       s.fragmentShader = 'varying vec2 vE;varying float vF;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'diffuseColor.a*=vF;\n#include <opaque_fragment>'); // 옆에서 보면 비치지 않는다
-      if (clip) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{float t=(vE.x-.044)/.025;if(vE.x<.0215||vE.x>.0665||vE.y>${poly(up)}||vE.y<${poly(lo)})discard;}`); }; m.customProgramCacheKey = () => 'veil' + clip; veils.push(m); return m; };
-    const eye = geometry('face').clone(), uv = eye.attributes.uv, ps = eye.attributes.position, ix = [...eye.index.array], keep = [], hy = this.AT.head.y; for (let i = 0; i < ix.length; i += 3) { const a = ix[i], u = uv.getX(a); if ((u < .075 || u > .925) && ps.getZ(a) > .05 && ps.getY(a) - hy > .025 && ps.getY(a) - hy < .066) keep.push(a, ix[i + 1], ix[i + 2]); } eye.setIndex(keep); put(eye, veil(flat(0xb4b8c6), 1), -6);
+      if (clip) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n{float t=(vE.x-.044)/.025;if(vE.x<${clip > 1 ? '.0300' : '.0245'}||vE.x>.0665||vE.y>${poly(up)}||vE.y<${poly(lo)})discard;}`); }; m.customProgramCacheKey = () => 'veil' + clip; veils.push(m); return m; };
+    const eye = geometry('face').clone(), uv = eye.attributes.uv, ps = eye.attributes.position, ix = [...eye.index.array], keep = [], hy = this.AT.head.y; for (let i = 0; i < ix.length; i += 3) { const a = ix[i], u = uv.getX(a); if ((u < .075 || u > .925) && ps.getZ(a) > .05 && ps.getY(a) - hy > .025 && ps.getY(a) - hy < .066) keep.push(a, ix[i + 1], ix[i + 2]); } eye.setIndex(keep); put(eye, veil(flat(0xb4b8c6), 2), -6);
     for (const [k, m] of [['iris', flat(0xe4e6e4, tex('byeokha/iris'))], ['lash', flat(0xffffff, tex('byeokha/lash'))]]) { put(geometry(k), veil(m, +(k === 'iris')), k === 'iris' ? -5 : -4); put(geometry(k), m, k === 'iris' ? -3 : -2); }
     // 얼굴과 머리는 그림자를 한 덩어리로 받는다: 머리카락 그림자가 얼룩지지 않고, 처마 밑에 들어가면 통째로 어두워진다
     const at = this.shadeP = { value: V() }; for (const m of [M.face, M.hair]) { const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f(s, r); s.uniforms.shP = at; s.vertexShader = 'uniform vec3 shP;\n' + s.vertexShader.replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition=vec4(shP,1.);\n#endif\n#include <shadowmap_vertex>'); }; }
-    const ex = B.express.bind(B); B.express = (w, dt) => { veils.forEach((m, i) => i < 2 && (m.opacity = .42 * max(1 - (w.close || 0) * 1.6, 0))); const o = max(w.mouthA || 0, w.mouthE || 0); this.hemU.mO.value += (min(o * 4, 1) - this.hemU.mO.value) * min(dt * 14, 1); return ex({ browAngry: .35, eyeAngry: .2, ...w, close: max(w.close || 0, .06), smile: (w.smile || 0) * .25 }, dt); }; // 차분하고 단단한 표정
+    const ex = B.express.bind(B); B.express = (w, dt) => { veils.forEach((m, i) => i < 2 && (m.opacity = .42 * max(1 - (w.close || 0) * 1.6, 0))); const o = max(w.mouthA || 0, w.mouthE || 0); this.hemU.mO.value += (min(o * 4, 1) - this.hemU.mO.value) * min(dt * 14, 1); return ex({ browAngry: .2, eyeAngry: .12, ...w, close: max(w.close || 0, .06), smile: (w.smile || 0) * .25 }, dt); }; // 차분하고 단단한 표정
   }
   clothes(scene, AT, J) {
     const { M, bodyR: B, W } = this, { geometry } = this.mdl, N = AT.neck.y, robe = geometry('robe'), legs = geometry('legs'), skin = geometry('skin'), WR = AT.wrL.x;
@@ -203,7 +203,7 @@ export class Byeokha extends Hero {
     this.locks = []; for (let i = 0; i < 7; i++) { const a = [0, -.5, .5, -1, 1, -.25, .25][i], b = i > 4, c = new Chain(scene, H, [a * .009, -.026, -.13 - (b ? .008 : 0)], 14, .74 - abs(a) * .12 - (b ? .1 : 0), .021 - abs(a) * .005, .0095, M.tress, { soft: .3, lead: this.locks[0], dir: [a * .2, -.9, -.45], stiff: .35, g: 13, air: .9, rise: .03, wf: u => (.45 + .85 * smooth(0, .3, u)) * pow(1 - u, .55) + .012 }); this.locks.push(c); ch.push(c); }
     for (const s of [-1, 1]) ch.push(new Chain(scene, H, [s * .012, -.012, -.142], 12, .5 + s * .05, .0095, .002, M.ribbon, { dir: [s * .6, -.6, -.7], stiff: .2, soft: .3, g: 10, air: 1.1, rise: .05, wf: u => .8 + u * .5 }));
     // 옆머리 핀과 귀걸이
-    const pin = new THREE.Group(); pin.position.set(-.1165, .088, .06); pin.rotation.set(0, -1.05, .25); H.add(pin); for (const r of [-.5, 0, .5]) mesh(sweepGeo([[0, 0, .004], [.016 * cos(r), .016 * sin(r), .009], [.036 * cos(r), .036 * sin(r), .004]], .0042, .0018, V(0, 0, 1), 10, 6), M.gold, pin); mesh(new THREE.SphereGeometry(.0062, 10, 8), M.jade, pin, [0, 0, .007]);
+    const pin = new THREE.Group(); pin.position.set(-.1195, .088, .06); pin.rotation.set(0, -1.05, .25); H.add(pin); for (const r of [-.5, 0, .5]) mesh(sweepGeo([[0, 0, .004], [.016 * cos(r), .016 * sin(r), .009], [.036 * cos(r), .036 * sin(r), .004]], .0042, .0018, V(0, 0, 1), 10, 6), M.gold, pin); mesh(new THREE.SphereGeometry(.0062, 10, 8), M.jade, pin, [0, 0, .007]);
   }
   gear(scene, AT, J) {
     const { M } = this; this.sword = new THREE.Group(); this.sword.position.set(.022, -.082, .036); J.wrR.add(this.sword); swordMeshes(this.sword, M.blade, M.grip, M.gold); mesh(new THREE.SphereGeometry(.0085, 10, 8).scale(1, .7, 1), M.jade, this.sword, [0, .008, .06]);
