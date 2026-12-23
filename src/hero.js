@@ -305,6 +305,7 @@ export class Hero {
     M.blade.color.set(w.blade); M.blade.emissive.set(w.mid);
   }
   setArmed(v) { if (this.armed === v) return; this.armed = v; this.sword.visible = v; this.hiltG.visible = !v; this.bodyR.pose('R', v ? [1, 1, 1, 1] : [.16, .22, .28, .34], v ? 1 : .25); this.bodyR.pose('L', v ? [0, 0, 1, 1] : [.16, .22, .28, .34], v ? 1 : .25); this.tassel.anchor = v ? this.sword : this.hilt; this.tassel.reset(); }
+  shift(d, k) { if (!d.lengthSq()) return; for (const c of [...this.skirts, ...this.chains]) for (let i = 0; i < c.p.length; i++) { c.p[i].addScaledVector(d, k); c.q[i].addScaledVector(d, k); } for (const x of this.bodyR.sp || []) { x.a.addScaledVector(d, k); x.b.addScaledVector(d, k); } }
   resetPhysics() { this.root.updateMatrixWorld(true); this.skirts.forEach(k => k.reset()); this.chains.forEach(c => c.reset()); this.bodyR.resetHair(); }
   express(dt, s) { // 표정: 깜빡임 / 전투 / 기합 / 피격
     this.blink -= dt; if (this.blink < -.16) this.blink = 1.8 + Math.random() * 3.2; const c = s.clip, b = this.blink;
@@ -341,7 +342,8 @@ export class Hero {
   }
   // s: {pos,yaw,mode,speed,phase,vy,armed,glide,clip,clipT,flip,lean,power}
   update(dt, s) {
-    this.t += dt; const J = this.J, cur = this.cur, k = s.clip ? 34 : s.mode === 'dash' ? 26 : 13;
+    this.t += dt; const J = this.J, cur = this.cur, k = s.clip ? 34 : s.mode === 'dash' ? 26 : 13 + 21 * (this.keen || 0); // keen: 전용 달리기는 자세를 바짝 따라간다
+   
     const tgt = s.clip ? sampleClip(s.clip, s.clipT) : locomotion(s, this.t, this.stand);
     if (!s.clip) this.living(tgt, s, dt);
     for (const j of JOINTS) { const a = cur[j], b = tgt[j] || REST[j] || Z, q = k * (LAG[j] || 1); for (let i = 0; i < 3; i++) a[i] = damp(a[i], b[i], q, dt); if (j !== 'off') J[j].rotation.set(a[0], a[1], a[2]); }
@@ -355,7 +357,9 @@ export class Hero {
     ['R', 'L'].forEach((q, i) => { J['hp' + q].getWorldPosition(legs[i * 2].a); J['kn' + q].getWorldPosition(legs[i * 2].b); legs[i * 2 + 1].a.copy(legs[i * 2].b); J['an' + q].getWorldPosition(legs[i * 2 + 1].b); legs[i * 2 + 1].r = .075; });
     const [c0, c1] = this.hairCaps; J.spine.getWorldPosition(c0.a); J.upper.getWorldPosition(c0.b); c1.a.copy(c0.b); J.neck.getWorldPosition(c1.b);
     this.acc = min(this.acc + dt, .05); const h = 1 / 60, wind = { x: 2.6, z: 1.4 };
-    while (this.acc >= h) { this.acc -= h; for (const k of this.skirts) k.step(h, this.t, legs, wind, s.floor); for (const c of this.chains) c.step(h, this.t, [torso], wind); this.bodyR.stepHair(h, this.t, this.hairCaps, pushOut, legs); }
+    // 한 프레임에 여러 단계를 계산할 때는 그동안의 이동을 단계마다 나눠 준다 (느린 화면에서 머리와 옷이 앞으로 튀지 않게)
+    const n = Math.floor(this.acc / h + 1e-6), D = this.carry ||= V(), from = this.from ||= s.pos.clone(); if (n) { D.subVectors(s.pos, from).divideScalar(n); from.copy(s.pos); if (n > 1 && D.lengthSq() < 1) this.shift(D, n - 1); else D.set(0, 0, 0); }
+    for (let i = 0; i < n; i++) { this.acc -= h; if (i) this.shift(D, -1); for (const k of this.skirts) k.step(h, this.t, legs, wind, s.floor); for (const c of this.chains) c.step(h, this.t, [torso], wind); this.bodyR.stepHair(h, this.t, this.hairCaps, pushOut, legs); }
     this.skinCloth(dt); this.express(dt, s); for (const k of this.skirts) k.draw(); this.panel?.draw(); for (const c of this.chains) c.draw(this.fwd);
   }
   bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .15)); this.sword.localToWorld(b.set(0, 0, .98)); }

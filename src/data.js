@@ -84,12 +84,12 @@ const JADE = [
     core: 0xfff6d8, mid: 0xf0a83a, edge: 0xa8481c, blade: 0xe9dfca },
 ];
 const LONG = [
-  { id: 'simrok', name: '심록 장포', hanja: '深綠長袍', stars: 5, hp: 320, def: 44, speed: 1.06,
-    desc: '짙은 청록 롱코트. 걸을 때마다 비취색 안감이 드러난다.', passive: '이동 속도 +6%',
-    robe: 0x1c2e31, inner: 0xb3aeb0, trim: 0xc79a4e, sash: 0x14141a, hem: 0x12a57e, lining: 0x0b4d42, leather: 0x15161b },
-  { id: 'hwayeong', name: '화영 장포', hanja: '花影長袍', stars: 4, hp: 480, def: 62, speed: 1.0,
-    desc: '상아빛 겉감에 포도주색 안감을 댄 예장.', passive: '생명력이 크다',
-    robe: 0xa39a8a, inner: 0x2a2730, trim: 0xc79a4e, sash: 0x1e1418, hem: 0xa3243c, lining: 0x6d1428, leather: 0x1c1518 },
+  { id: 'simrok', name: '월백 망토', hanja: '月白披風', stars: 5, hp: 320, def: 44, speed: 1.06,
+    desc: '달빛 같은 상아색 옷에 한쪽 어깨만 덮는 비취 망토.', passive: '이동 속도 +6%',
+    robe: 0x0e6a55, inner: 0xcfc8ba, trim: 0xc79a4e, sash: 0x14141a, hem: 0x12a57e, lining: 0xa9d4c4, leather: 0x24343a },
+  { id: 'hwayeong', name: '화영 망토', hanja: '花影披風', stars: 4, hp: 480, def: 62, speed: 1.0,
+    desc: '꽃 그림자를 닮은 포도주색 망토를 두른 예장.', passive: '생명력이 크다',
+    robe: 0x7a1c34, inner: 0xd6cbc4, trim: 0xc79a4e, sash: 0x1e1418, hem: 0xa3243c, lining: 0xdcaeb0, leather: 0x2c1f26 },
 ];
 export const CHARS = [
   { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },

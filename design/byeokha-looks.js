@@ -1,4 +1,4 @@
-// 벽하 의상 시안 3벌의 원본 코드. 게임에는 아직 쓰이지 않는다 (src/byeokha.js 끝에 붙여 시험했다)
+// 벽하 의상 시안 3벌의 원본 코드. A안은 다듬어서 src/moonlight.js로 옮겼고, B·C는 쓰이지 않는다
 /* ===== 의상 시안 ===== */
 function kit(H, scene, AT, J) {
   const { M, bodyR: B, W } = H, { geometry } = H.mdl, N = AT.neck.y, WR = AT.wrL.x, U = H.hemU, col = c => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; };
