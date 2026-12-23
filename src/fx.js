@@ -50,7 +50,7 @@ export class FX {
     m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(pos, 4); return m;
   }
   ring(pos, size, life = .6, pal) { const m = this.spawn(this.geos.p ||= new THREE.PlaneGeometry(2, 2), this.rM, life, null, pal); m.position.copy(pos); m.position.y += .08; m.rotation.x = -PI / 2; m.scale.setScalar(size); return m; }
-  beam(pos, yaw, len, life = .35, pitch = 0) { for (const r of [0, PI / 2]) { const g = this.geos.b ||= new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).rotateY(-PI / 2).translate(0, 0, .5), m = this.spawn(g, this.bM, life); m.position.copy(pos); m.rotation.set(pitch, yaw, r, 'YXZ'); m.scale.set(1.1, 1.1, len); } }
+  beam(pos, yaw, len, life = .35, pitch = 0, w = 1.1) { for (const r of [0, PI / 2]) { const g = this.geos.b ||= new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).rotateY(-PI / 2).translate(0, 0, .5), m = this.spawn(g, this.bM, life); m.position.copy(pos); m.rotation.set(pitch, yaw, r, 'YXZ'); m.scale.set(w, w, len); } }
   p(pos, vel, life, size, col, o = {}) { const q = this.pt[this.pi = (this.pi + 1) % this.n]; Object.assign(q, { x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, l: life, L: life, s: size, c: col, g: o.g ?? 0, d: o.d ?? 2 }); }
   burst(pos, n, sp, o = {}) { const pal = o.pal || this.pal, v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() - .5, Math.random() - .35, Math.random() - .5).normalize().multiplyScalar(sp * (.3 + Math.random())); if (o.dir) v.addScaledVector(o.dir, sp * Math.random()); this.p(pos, v, (o.life || .5) * (.5 + Math.random()), (o.size || .13) * (.5 + Math.random()), [pal.A, pal.B, pal.C][(Math.random() * 3) | 0], { g: o.g ?? 5, d: 3 }); } }
   // 이동 잔상

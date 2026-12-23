@@ -308,7 +308,7 @@ export class Hero {
   resetPhysics() { this.root.updateMatrixWorld(true); this.skirts.forEach(k => k.reset()); this.chains.forEach(c => c.reset()); this.bodyR.resetHair(); }
   express(dt, s) { // 표정: 깜빡임 / 전투 / 기합 / 피격
     this.blink -= dt; if (this.blink < -.16) this.blink = 1.8 + Math.random() * 3.2; const c = s.clip, b = this.blink;
-    const w = s.mode === 'dead' ? { close: 1, browSad: .5 } : s.mode === 'hurt' ? { close: .6, browSad: .7, browAngry: .4, mouthE: .55 } : c && s.clipT < c.dur * .6 && (c === CLIPS.a3 || c === CLIPS.a5 || c.shout || c.cast) ? { browAngry: 1, eyeAngry: .6, mouthA: .5 } : s.armed || c ? { browAngry: .85, eyeAngry: .5, frown: .35 } : { smile: .35, eyeAngry: .12 };
+    const w = s.mode === 'dead' ? { close: 1, browSad: .5 } : s.mode === 'hurt' ? { close: .6, browSad: .7, browAngry: .4, mouthE: .55 } : c && s.clipT < c.dur * .6 && (c === CLIPS.a3 || c === CLIPS.a5 || c.shout || c.cast && !c.calm) ? { browAngry: 1, eyeAngry: .6, mouthA: .5 } : s.armed || c ? { browAngry: .85, eyeAngry: .5, frown: .35 } : { smile: .35, eyeAngry: .12 };
     if (b < 0) w.close = 1; this.bodyR.express(w, dt);
   }
   skinCloth(dt) {

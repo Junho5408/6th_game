@@ -95,5 +95,5 @@ export const CHARS = [
   { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },
   { id: 'gildong', name: '홍길동', hanja: '洪吉童', title: '팔도를 누비는 의적', desc: '분신과 함께 달려드는 도술 검객. 여덟 분신이 사방에서 몰아친다.', e: '분신술', q: ['팔도분신', '八道分身'], weapons: HWANDO, armors: MUBOK, hat: true },
   { id: 'taila', name: '타일라', hanja: 'TAILA', title: '별빛을 뽑는 검', desc: '빠르게 베고 낮게 멈추는 검객. 원작 모델: Partaevil (CC BY 4.0)', e: '성광참', q: ['유성검우', '流星劍雨'], weapons: STAR, armors: COAT },
-  { id: 'byeokha', name: '벽하', hanja: '碧霞', title: '푸른 노을의 호위무사', desc: '은발의 검객. 빠르게 베고 코트 자락이 가라앉기 전에 멈춘다. 얼굴 원작: Partaevil (CC BY 4.0), 변형함', e: '벽하참', q: ['비취검림', '翡翠劍林'], weapons: JADE, armors: LONG },
+  { id: 'byeokha', name: '벽하', hanja: '碧霞', title: '푸른 노을의 호위무사', desc: '은발의 발도술 검객. 스쳐 지나간 뒤 칼을 넣는 순간 베인 자국이 터진다. 얼굴 원작: Partaevil (CC BY 4.0), 변형함', e: '벽하참', q: ['비취검림', '翡翠劍林'], weapons: JADE, armors: LONG },
 ];

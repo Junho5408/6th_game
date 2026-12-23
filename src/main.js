@@ -8,6 +8,7 @@ import { CHARS, computeStats, rollDamage, damageTaken } from './data.js';
 import { buildWorld, groundAt, pathX, colliders, SUN, sunView, ARENA } from './world.js';
 import { Hero, CLIPS } from './hero.js';
 import { FX } from './fx.js';
+import { jade } from './jade.js';
 import { Enemy, RED } from './enemy.js';
 import { UI } from './ui.js';
 import { sfx, startAudio, toggleMute } from './audio.js';
@@ -98,7 +99,7 @@ function nearest(r, yaw) { let b = null, s = 1e9; for (const e of G.enemies) { i
 function toggleLock() { G.lock = G.lock ? null : nearest(22, G.camYaw); if (!G.lock) ui.toast('고정할 적이 가까이 없습니다', 1); }
 function moveDir() { const x = clamp((K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + mv.x, -1, 1), y = clamp((K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + mv.y, -1, 1), l = hypot(x, y); if (l < .12) return null; const f = dirOf(G.camYaw); return V(f.x * y - f.z * x, 0, f.z * y + f.x * x).normalize().multiplyScalar(min(1, l)); }
 function aim(r) { const m = moveDir(), want = m ? atan2(m.x, m.z) : hero.yaw, e = G.lock || nearest(r, want); hero.yaw = e ? atan2(e.pos.x - hero.pos.x, e.pos.z - hero.pos.z) : want; return e; }
-function startClip(n, r = 6) { const e = aim(r); hero.clip = model.clips?.[n] || CLIPS[n]; hero.clipT = 0; hero.done = 0; hero.cast = false; hero.armT = 5; hero.target = e; }
+function startClip(n, r = 6) { const e = aim(model.clips?.[n]?.reach ?? r); hero.clip = model.clips?.[n] || CLIPS[n]; hero.clipT = 0; hero.done = 0; hero.cast = false; hero.armT = 5; hero.target = e; }
 function attack() { if (hero.comboT <= 0) hero.combo = 0; hero.combo = hero.combo % 5 + 1; startClip('a' + hero.combo); hero.buf = 0; hero.comboT = 1.4; sfx(hero.combo > 2 ? 'heavy' : 'swing'); if (!hero.ground) hero.vy = 1.5; }
 function strike(e, mult, force, dir, at) {
   const { value, crit } = rollDamage(G.stats, mult), p = at || e.pos.clone().setY(e.pos.y + 1.15 * e.scale), dead = e.hit(value, dir, force); ui.text(p.clone().setY(p.y + .5), value, crit ? 'crit' : ''); fx.burst(p, crit ? 26 : 15, 5, { dir }); fx.burst(p, 5, 1, { size: .38, life: .14, g: 0 });
@@ -113,8 +114,8 @@ function doHit(h) {
 }
 const DUST = { A: new THREE.Color(.16, .11, .08), B: new THREE.Color(.1, .075, .06), C: new THREE.Color(.3, .13, .04) };
 const dust = (p, n) => fx.burst(p.clone().setY(groundAt(p.x, p.z) + .12), n, 2.6, { pal: DUST, size: .5, life: .6, g: -.3 });
-function skillE() { if (hero.cdE > 0 || hero.clip?.ult || hero.dashT > 0) return; hero.cdE = 6; startClip(char.id === 'gildong' ? 'clones' : 'skill', 14); if (char.id === 'gildong') hero.inv = max(hero.inv, .5); sfx('heavy'); }
-function skillQ() { if (hero.cdQ > 0 || hero.clip?.ult) return; if (hero.energy < 100) return ui.toast('내공이 부족합니다', 1); hero.energy = 0; hero.cdQ = 12; startClip(char.id === 'gildong' ? 'octo' : 'burst', 16); hero.inv = 2.6; hero.vy = 0; sfx('charge'); ui.skill(...char.q); G.shotCam = 1.5; }
+function skillE() { if (hero.cdE > 0 || hero.clip?.ult || hero.dashT > 0) return; hero.cdE = 6; startClip(char.id === 'gildong' ? 'clones' : 'skill', 14); if (char.id === 'gildong' || hero.clip.rift) hero.inv = max(hero.inv, .5); if (!hero.clip.rift) sfx('heavy'); }
+function skillQ() { if (hero.cdQ > 0 || hero.clip?.ult) return; if (hero.energy < 100) return ui.toast('내공이 부족합니다', 1); hero.energy = 0; hero.cdQ = 12; startClip(char.id === 'gildong' ? 'octo' : 'burst', 16); hero.inv = max(2.6, hero.clip.dur - .1); hero.vy = 0; sfx('charge'); ui.skill(...char.q); G.shotCam = 1.5; }
 // 분신 하나가 from에서 to로 달려가며 스치는 적을 벤다
 function sendClone(from, to, life, mult, force, slash = true) {
   const yaw = atan2(to.x - from.x, to.z - from.z), d = dirOf(yaw), s = { from, to, t: 0, life, d, hit: new Set(), mult, force, cut: !slash, yaw };
@@ -129,7 +130,9 @@ function updateClones(dt) {
   if (o.t > 1.4) { sfx('boom'); fx.ring(o.c, 6.5, .9); fx.ring(o.c, 4, .6); fx.burst(o.c.clone().setY(o.c.y + .6), 130, 11, { g: 2, life: .9, size: .2 }); dust(o.c, 40); for (let i = 0; i < 8; i++) fx.beam(o.c.clone().setY(o.c.y + .9), i * PI / 4, 5.5, .5); G.shake = .4; G.stop = .1; fx.flash(o.c.clone().setY(o.c.y + 1.5), 50); for (const e of G.enemies) if (!e.dead && hypot(e.pos.x - o.c.x, e.pos.z - o.c.z) < 6) strike(e, 2.6, 11, V(e.pos.x - o.c.x, 0, e.pos.z - o.c.z).normalize()); G.octo = null; }
 }
 G.clones = [];
+const jd = jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts: () => ghostParts(), groundAt, colliders, scene }); G.jade = jd;
 function cast() {
+  if (hero.clip.rift || hero.clip.grove) return jd.cast(hero.clip);
   const d = dirOf(hero.yaw), far = V(hero.pos.x + d.x * 6, 0, hero.pos.z + d.z * 6), t0 = hero.target;
   if (hero.clip === CLIPS.clones) { sfx('skill'); const c = t0 && !t0.dead && t0.pos.distanceTo(hero.pos) < 11 ? t0.pos.clone() : far; for (const [i, a] of [[0, -.95], [1, .95], [2, 0]]) { const y = hero.yaw + a, f = hero.pos.clone().add(V(sin(y) * (i < 2 ? 1.7 : .4), 0, cos(y) * (i < 2 ? 1.7 : .4))), v = c.clone().sub(f).setY(0), l = v.length(); f.y = groundAt(f.x, f.z) + max(0, hero.pos.y - groundAt(hero.pos.x, hero.pos.z)); const to = f.clone().addScaledVector(v.normalize(), max(4.5, l + 2)); to.y = groundAt(to.x, to.z); sendClone(f, to, .85, 1.2, 4); } G.shake = .08; dust(hero.pos, 14); return; }
   if (hero.clip === CLIPS.octo) { G.octo = { t: 0, n: 0, a: hero.yaw, c: t0 && !t0.dead ? t0.pos.clone() : hero.pos.clone().addScaledVector(d, 5) }; fx.ring(hero.pos, 3, .9); fx.burst(chest(), 50, 4, { g: -1, size: .2, life: .8 }); return; }
@@ -190,12 +193,12 @@ function step(dt) {
   }
   h.flip = max(0, h.flip - dt * 13); if (!m || !h.ground) h.stam = min(100, h.stam + (glide ? 0 : 22) * dt); else if (!(K.ShiftLeft || K.ShiftRight || K.tdash)) h.stam = min(100, h.stam + 22 * dt);
   h.speed = hypot(h.vel.x, h.vel.z); h.phase += dt * lerp(5, 12.4, smooth(0, 9, h.speed)) * smooth(.1, 1, h.speed); const foot = Math.floor(h.phase / PI); if (foot !== h.foot && mode === 'ground' && h.speed > 4.5 && !h.clip) dust(h.pos, 1); h.foot = foot;
-  const armed = h.armT > 0 || G.enemies.some(e => !e.dead && e.state !== 'idle'); model.setArmed(!!armed);
+  const armed = h.armT > 0 || G.enemies.some(e => !e.dead && e.state !== 'idle'); model.setArmed(!!armed && !h.clip?.sheath?.(h.clipT));
   model.update(dt, { pos: h.pos, yaw: h.yaw, mode, speed: h.clip ? 0 : h.speed, phase: h.phase, vy: h.vy, armed, glide, clip: h.clip, clipT: h.clipT, flip: PI * 2 - h.flip, lean: h.lean, floor: gy, ground: groundAt, power: h.clip || h.dashT > 0 ? 1 : armed ? .35 : .12 });
-  model.bladePoints(bA, bB); fx.trail(!!h.clip && !h.clip?.ult && h.clipT < h.clip.dur * .75, bA, bB, dt);
+  model.bladePoints(bA, bB); fx.trail(!!h.clip && model.armed && !h.clip?.ult && h.clipT < (h.clip.trail ?? h.clip.dur * .75), bA, bB, dt);
   for (const e of G.enemies) e.g.visible = !G.panel && !(e.dead && e.deadT > 1.3); // 장비창에서는 캐릭터만 보이게
   if (!G.panel && G.started) for (const e of G.enemies) e.update(dt, G); else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = 0;
-  updateShots(dt); updateClones(dt); if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
+  updateShots(dt); updateClones(dt); jd.update(dt); for (const e of G.enemies) e.close = hypot(e.pos.x - cam.position.x, e.pos.z - cam.position.z) < 3.7; if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
 }
 var gp; function ghostParts() { if (!gp) { gp = []; model.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.visible) gp.push([o, false]); }); model.dyn.forEach(o => gp.push([o, true])); } return gp.filter(([o]) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }); }
 let ptrDown = false; addEventListener('pointerup', e => { if (K.atk === e.pointerId) K.atk = 0; }); addEventListener('pointerdown', () => ptrDown = true, true); cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) K.atk = e.pointerId; });
@@ -208,7 +211,7 @@ function camera(dt) {
   if (G.lock) { const l = G.lock.pos; G.camYaw += angDiff(G.camYaw, atan2(l.x - h.pos.x, l.z - h.pos.z)) * (1 - Math.exp(-5 * dt)); G.camPitch = damp(G.camPitch, .27, 3, dt); }
   let dist = G.dist, pitch = G.camPitch; G.shotCam = max(0, (G.shotCam || 0) - dt); if (h.clip?.ult) { dist = h.clipT < h.clip.near ? 4.4 : 8.5; pitch = h.clipT < h.clip.near ? -.12 : .42; }
   G.cd = damp(G.cd ?? dist, dist + smooth(6.5, 9.5, h.speed) * .9, 5, dt); G.cp = damp(G.cp ?? pitch, pitch, h.clip?.ult ? 6 : 26, dt);
-  focus.copy(h.pos); focus.y += 1.38 + (h.clip?.ult ? .6 : 0); look.x = damp(look.x, focus.x, 16, dt); look.z = damp(look.z, focus.z, 16, dt); look.y = damp(look.y, focus.y, 9, dt);
+  focus.copy(G.focus || h.pos); focus.y += 1.38 + (h.clip?.ult ? .6 : 0); look.x = damp(look.x, focus.x, 16, dt); look.z = damp(look.z, focus.z, 16, dt); look.y = damp(look.y, focus.y, 9, dt);
   const cp = cos(G.cp), d = V(sin(G.camYaw) * cp, -sin(G.cp), cos(G.camYaw) * cp); let L = G.cd; for (let i = 1; i <= 10; i++) { const q = look.clone().addScaledVector(d, -G.cd * i / 10); if (q.y < groundAt(q.x, q.z) + .22) { L = max(.9, G.cd * (i - 1) / 10 + .15); break; } }
   camP.copy(look).addScaledVector(d, -L); camP.y = max(camP.y, groundAt(camP.x, camP.z) + .24); cam.position.copy(camP); if (G.shake > 0) { const k = G.shake * .5; cam.position.add(V((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k)); G.shake = max(0, G.shake - dt * .75); }
   cam.lookAt(look); cam.fov = damp(cam.fov, (VW < VH ? 62 : 46) + smooth(6.5, 9.5, h.speed) * 7, 5, dt); cam.updateProjectionMatrix();

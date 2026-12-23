@@ -9,7 +9,7 @@ export class Enemy {
   constructor(scene, x, z, elite) {
     this.elite = elite; this.name = elite ? '흑풍 검귀' : '그림자 무사'; this.maxHp = elite ? 7200 : 2100; this.home = V(x, 0, z); this.scale = elite ? 1.38 : 1.08; this.atk = elite ? 190 : 95;
     this.U = { dis: { value: 0 }, hit: { value: 0 }, em: { value: new THREE.Color(elite ? 0xff5a1a : 0xb03bff) }, warn: { value: 0 } };
-    const fx = { uniforms: this.U, fPars: 'uniform float dis,hit,warn;uniform vec3 em;' }, base = `outgoingLight+=vec3(.55,.4,.34)*hit;outgoingLight+=vec3(1.,.12,.05)*warn*rimF*2.;if(dis>0.){float n=fb(vWp.xy*5.+vWp.z*4.);if(n<dis*.95)discard;outgoingLight+=em*4.*(1.-smoothstep(0.,.07,n-dis*.95));}`;
+    const fx = { uniforms: this.U, fPars: 'uniform float dis,hit,warn;uniform vec3 em;' }, base = `{float d=length(vViewPosition);if(d<3.6){vec2 q=mod(floor(gl_FragCoord.xy),4.);float b=fract((q.x*5.+q.y*7.+mod(q.x+q.y,2.)*3.)/16.);if(b>.12+.88*smoothstep(2.6,3.6,d))discard;}}outgoingLight+=vec3(.55,.4,.34)*hit;outgoingLight+=vec3(1.,.12,.05)*warn*rimF*2.;if(dis>0.){float n=fb(vWp.xy*5.+vWp.z*4.);if(n<dis*.95)discard;outgoingLight+=em*4.*(1.-smoothstep(0.,.07,n-dis*.95));}`;
     const T = (c, o = {}) => toon(c, { rim: .5, ...fx, ...o, fOut: (o.fOut || '') + base });
     const cloth = T(elite ? 0x2a1a1c : 0x23202c, { side: THREE.DoubleSide, fOut: `{float f=fb(vec2(vU.x*16.,vU.y*4.+uTime*.8));float e=smoothstep(.62,1.05,1.-vU.y+f*.4-.12);outgoingLight+=em*e*2.2;if(vU.y<.02+f*.2-.06)discard;}` }), dark = T(elite ? 0x3d1f1f : 0x302a3c), straw = T(elite ? 0x5a2320 : 0x8a734c), mask = T(0xe9e2da), metal = T(0xaeb4c4, { gloss: 1 });
     this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; scene.add(this.g); const B = this.b = new THREE.Group(); this.g.add(B); B.scale.setScalar(this.scale);
@@ -43,5 +43,6 @@ export class Enemy {
     const k = st === 'strike' ? 30 : 9, A = this.arm; A.R.rotation.x = damp(A.R.rotation.x, aR[0], k, dt); A.R.rotation.y = damp(A.R.rotation.y, aR[1], k, dt); A.L.rotation.x = damp(A.L.rotation.x, aL[0], k, dt); A.L.rotation.y = damp(A.L.rotation.y, aL[1], k, dt); A.R.rotation.z = -.15; A.L.rotation.z = .15;
     this.b.rotation.x = damp(this.b.rotation.x, tw + abs(want) * .06 * Math.sign(want), 12, dt); this.sw.rotation.x = damp(this.sw.rotation.x, st === 'strike' ? 1.45 : .8, k, dt); this.bladeM.emissiveIntensity = .05 + U.warn.value * 3; this.place(sin(game.time * 2 + this.home.x) * .04);
   }
-  place(b) { const ln = this.U.dis.value < .05; if (ln !== this.ln) { this.ln = ln; this.lines.forEach(o => o.visible = ln); } const y = groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, y, 14, .016); this.g.position.set(this.pos.x + (this.hurtT > .15 ? (Math.random() - .5) * .06 : 0), this.pos.y + b, this.pos.z); this.g.rotation.y = this.yaw; }
+  place(b) { const ln = this.U.dis.value < .05 && !this.close; // close: 카메라 바로 앞이라 비쳐 보이는 중
+    if (ln !== this.ln) { this.ln = ln; this.lines.forEach(o => o.visible = ln); } const y = groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, y, 14, .016); this.g.position.set(this.pos.x + (this.hurtT > .15 ? (Math.random() - .5) * .06 : 0), this.pos.y + b, this.pos.z); this.g.rotation.y = this.yaw; }
 }

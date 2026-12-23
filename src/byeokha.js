@@ -6,6 +6,7 @@ import { band } from './look.js';
 import { loadModel, surfaceOf } from './body.js';
 import { Hero, Chain, Skirt, swordMeshes } from './hero.js';
 import { TCLIPS } from './beat.js';
+import { JADE_CLIPS } from './jade.js';
 
 const loader = new THREE.TextureLoader(), tex = n => { const t = loader.load(new URL(`../model/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 const atan2 = Math.atan2, DS = THREE.DoubleSide, f3 = x => x.toFixed(3);
@@ -123,7 +124,7 @@ function hairGeo() {
 }
 
 export class Byeokha extends Hero {
-  constructor(parent) { super(parent, loadModel(DATA, 'byeokha/')); this.clips = TCLIPS; this.mood = 1; }
+  constructor(parent) { super(parent, loadModel(DATA, 'byeokha/')); this.clips = { ...TCLIPS, ...JADE_CLIPS }; this.mood = 1; }
   stand(t, br) { // 한 손은 칼집에, 체중은 뒷다리에
     return { hips: [0, .16, .05], spine: [-.03, -.06, -.05], chest: [-.02 + br * .02, -.07, -.02], head: [.0 + sin(t * .6) * .025, -.02 + sin(t * .37) * .16, .035], shR: [.1, 0, -.2 - br * .01], elR: [-.22, 0, .06], shL: [.32, 0, .36], elL: [-.62, 0, -.2], wrL: [.1, 0, .1], hpR: [-.08, -.24, -.08], knR: [.12, 0, 0], anR: [-.03, 0, 0], hpL: [.02, .1, -.03], off: [0, -.004 + br * .005, 0] };
   }

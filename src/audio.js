@@ -13,6 +13,8 @@ const tone = (f0, f1, d, v, type = 'sine') => { const o = ac.createOscillator(),
 const S = {
   swing: () => whoosh(900 + Math.random() * 500, 3200, .2, .5), heavy: () => { whoosh(400, 2600, .32, .7); tone(180, 60, .3, .3); },
   hit: () => { whoosh(3500, 500, .12, .8, .7); tone(190, 55, .14, .6, 'triangle'); tone(2600 + Math.random() * 700, 1900, .16, .07); }, crit: () => { S.hit(); tone(3400, 3100, .5, .12); tone(5100, 4900, .4, .05); },
+  draw: () => { whoosh(1800, 7000, .22, .7, 2); tone(3800, 5200, .45, .07); tone(240, 70, .22, .35); }, sheath: () => { tone(2900, 2600, .09, .16, 'square'); tone(5200, 5000, .5, .07); whoosh(5200, 2400, .07, .5, 3); }, sprout: () => { whoosh(160, 2400, .8, .9, .8); tone(70, 190, .7, .5); tone(1320, 1980, .8, .07); },
+  glass: () => { whoosh(7000, 2600, .7, .7, .7); for (let i = 0; i < 6; i++) tone(2200 + Math.random() * 3800, 1800 + Math.random() * 2600, .3 + Math.random() * .6, .05, 'triangle'); },
   dash: () => whoosh(500, 2200, .3, .55, .8), jump: () => whoosh(300, 900, .2, .3), skill: () => { whoosh(300, 4200, .6, .9, .9); tone(620, 1500, .5, .12); }, warn: () => tone(1250, 1150, .22, .07, 'triangle'), hurt: () => { tone(150, 60, .22, .7, 'square'); whoosh(1200, 300, .2, .5); },
   charge: () => { whoosh(200, 2600, 1.3, .5, 3); tone(110, 440, 1.3, .16); tone(660, 1320, 1.3, .06); }, boom: () => { whoosh(1400, 90, 1.1, 1.3, .5); tone(120, 32, .9, 1); }, blade: () => tone(1800 + Math.random() * 1400, 900, .18, .06, 'triangle'), equip: () => { tone(2100, 2000, .5, .12); tone(3150, 3100, .6, .06); whoosh(2500, 5000, .18, .25); }, dodge: () => { tone(900, 1800, .5, .15); whoosh(4000, 400, .6, .4); },
 };
