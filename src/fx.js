@@ -5,9 +5,9 @@ const colU = () => ({ t: { value: 0 }, sd: { value: 0 }, A: { value: new THREE.C
 const UV = `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 const HEAD = `varying vec2 u;uniform float t,sd;uniform vec3 A,B,C;${GLSL_NOISE}`;
 
-function arcGeo(arc) {
+function arcGeo(arc, thin) {
   const g = new THREE.PlaneGeometry(1, 1, 64, 8), p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) { const u = uv.getX(i), v = uv.getY(i), a = (u - .5) * arc, r = .55 + v * 1.75; p.setXYZ(i, sin(a) * r, (1 - v) * .1, cos(a) * r); } g.computeBoundingSphere(); return g;
+  for (let i = 0; i < p.count; i++) { const u = uv.getX(i), v = uv.getY(i), a = (u - .5) * arc, r = thin ? 1.42 + v * .88 : .55 + v * 1.75; p.setXYZ(i, sin(a) * r, (1 - v) * .1, cos(a) * r); } g.computeBoundingSphere(); return g;
 }
 export class FX {
   constructor(scene) {
@@ -46,8 +46,8 @@ export class FX {
   spawn(geo, base, life, upd, pal) { const m = base.clone(); m.uniforms.sd.value = Math.random() * 50; this.paint(m, pal); const o = new THREE.Mesh(geo, m); o.frustumCulled = false; this.scene.add(o); const e = { o, m, life, t: 0, upd }; this.live.push(e); return o; }
   flash(p, k = 30) { this.light.position.copy(p); this.lp = k; }
   slash(pos, yaw, o = {}) {
-    const arc = o.arc || 3, g = this.geos[arc] ||= arcGeo(arc), m = this.spawn(g, this.sM, o.life || .42, null, o.pal);
-    m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(pos, 4); return m;
+    const arc = o.arc || 3, g = this.geos[arc + (o.thin ? 't' : '')] ||= arcGeo(arc, o.thin), m = this.spawn(g, o.thin ? this.sT ||= (() => { const m = this.sM.clone(); m.fragmentShader = m.fragmentShader.replace('gl_FragColor=', 'c+=vec3(1.,.86,.62)*smoothstep(.10,.0,abs(u.y-.84))*fr*tl*w*(1.-t)*2.2;c*=1.35;gl_FragColor='); return m; })() : this.sM, o.life || .42, null, o.pal);
+    m.position.copy(pos); m.rotation.set(o.pitch || 0, yaw, o.roll || 0, 'YXZ'); m.scale.setScalar(o.size || 1.15); if (o.flip) m.scale.x *= -1; this.flash(o.thin ? new THREE.Vector3(pos.x + sin(yaw) * 2, pos.y, pos.z + cos(yaw) * 2) : pos, 4); return m;
   }
   ring(pos, size, life = .6, pal) { const m = this.spawn(this.geos.p ||= new THREE.PlaneGeometry(2, 2), this.rM, life, null, pal); m.position.copy(pos); m.position.y += .08; m.rotation.x = -PI / 2; m.scale.setScalar(size); return m; }
   beam(pos, yaw, len, life = .35, pitch = 0, w = 1.1) { for (const r of [0, PI / 2]) { const g = this.geos.b ||= new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2).rotateY(-PI / 2).translate(0, 0, .5), m = this.spawn(g, this.bM, life); m.position.copy(pos); m.rotation.set(pitch, yaw, r, 'YXZ'); m.scale.set(w, w, len); } }

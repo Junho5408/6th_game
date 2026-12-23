@@ -137,7 +137,7 @@ export function buildWorld(scene) {
   // 구도를 위해 직접 심은 나무
   const hand = [[-7.5, 31, 1.15], [14.5, 28, 1.15], [-17, 9, 1.2], [16.5, -8, 1.25], [-15, -13, 1.1], [17, 10, 1.0]].map(([x, z, s]) => { const o = { x, z, r: R() * 7, s, v: R() }; spots.push(o); colliders.push({ x, z, r: .36 }); return o; });
   const mp = [...hand, ...scatter(62, 5, (x, z) => !inB(x, z), .85, 1.45)], pn = scatter(78, 4.2, (x, z) => !inB(x, z) && hypot(x, z) > 24, .85, 1.6), bm = scatter(95, 1.05, inB, .85, 1.15, 'bamboo');
-  const mm = leafMat('maple'), pm = leafMat('pine'), C = h => new THREE.Color(h), mapleC = [C(0xc2371c), C(0xdc5a1e), C(0xe8932a), C(0xa82a24)];
+  const mm = leafMat('maple'), pm = leafMat('pine'), C = h => new THREE.Color(h), mapleC = [C(0xb5532f), C(0xc9743a), C(0xd69a4c), C(0x9c4a38)];
   [3, 8, 21].forEach((s, i) => { const [a, b] = mapleGeo(s); place(a, b, mm, mp.filter((_, k) => k % 3 === i), t => mapleC[(t.v * 4) | 0].clone().multiplyScalar(.95)); });
   [5, 9].forEach((s, i) => { const [a, b] = pineGeo(s); place(a, b, pm, pn.filter((_, k) => k % 2 === i), t => C(0x4c6a3a).lerp(C(0x6d7435), t.v)); });
   { const [a, b] = bambooGeo(4); place(a, b, leafMat('bamboo'), bm, t => C(0x8fa845).lerp(C(0xc2b25a), t.v)); }

@@ -33,15 +33,17 @@ Mx = HV[mouth, 0] - HX0; HV[mouth, 1] = lipy(Mx); HV[mouth, 2] = np.interp(Mx, *
 # 입술의 도톰함, 아랫입술 밑의 오목, 콧방울
 X_, Y_ = HV[:, 0] - HX0, HV[:, 1]; fr_ = HV[:, 2] > .19; mq = np.clip(1 - (X_ / .021) ** 2, 0, 1); bump = lambda c, s: np.exp(-((Y_ - c) / s) ** 2)
 HV[:, 2] += fr_ * (mq * (.0030 * bump(qy(447), .0036) + .0034 * bump(qy(462.5), .0044) - .0016 * bump(qy(454), .0014)) - np.exp(-(X_ / .012) ** 2) * .0012 * bump(qy(477), .004))
-HV[:, 2] -= fr_ * .0030 * np.exp(-(X_ / .010) ** 2) * bump(qy(400), .012)                         # 코끝을 조금 낮춰 부드럽게
-HV[:, 2] -= fr_ * .0042 * np.exp(-(X_ / .017) ** 2) * bump(qy(336), .012)                          # 눈 사이 콧대 뿌리의 오목
+HV[:, 2] -= fr_ * .0004 * np.exp(-(X_ / .010) ** 2) * bump(qy(400), .012)                         # 코끝을 조금 낮춰 부드럽게
+HV[:, 2] -= fr_ * .0018 * np.exp(-(X_ / .017) ** 2) * bump(qy(336), .012)                          # 눈 사이 콧대 뿌리의 오목
 HV[:, 2] += fr_ * (.0018 * np.exp(-(X_ / .028) ** 2) * bump(.730, .013) - .0016 * np.exp(-(X_ / .016) ** 2) * bump(.694, .007))      # 입 둘레와 턱끝을 앞으로
+HV[:, 2] += ss(.150, .195, HV[:, 2]) * (.0086 * np.exp(-(X_ / .026) ** 2) * np.exp(-((Y_ - .7000) / .0150) ** 2) + .0040 * np.exp(-(X_ / .040) ** 2) * bump(.715, .020)) - fr_ * .0016 * np.exp(-(X_ / .014) ** 2) * bump(.7235, .0045)      # 턱끝을 앞으로 내고 아랫입술 밑을 오목하게
+nt_ = qy(403); HV[:, 2] += fr_ * .0030 * np.exp(-(X_ / .026) ** 2) * bump(qy(456), .013); HV[:, 2] -= fr_ * .0012 * np.exp(-(X_ / .011) ** 2) * bump(nt_, .0085)      # 코끝을 둥글린다
 e_x = np.abs(X_); e_k = ss(.080, .090, e_x) * (HV[:, 2] < .150); HV[:, 0] = HX0 + np.sign(X_) * (e_x - e_k * (e_x - .082) * .45); HV[:, 1] -= e_k * (HV[:, 1] - .772) * .16; HV[:, 2] -= e_k * (HV[:, 2] - .125) * .1   # 귀를 줄여 머리에 붙인다
 # 콧날과 입술 둘레를 문질러 부드럽게
 import scipy.sparse as sp
 e_ = np.unique(np.sort(np.vstack([hF[:, [0, 1]], hF[:, [1, 2]], hF[:, [2, 0]]]), 1), axis=0); Ad = sp.coo_matrix((np.ones(len(e_) * 2), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])), shape=(len(HV),) * 2).tocsr(); Ad = sp.diags(1 / np.asarray(Ad.sum(1)).ravel()) @ Ad
 lam = fr_ * np.maximum(np.exp(-(X_ / .016) ** 2) * ss(.748, .756, Y_) * (1 - ss(.785, .80, Y_)), .6 * np.exp(-(X_ / .024) ** 4) * bump(.729, .014)); lam[np.r_[eyeL, eyeR]] = 0; keepm = HV[mouth].copy()
-for _ in range(9): HV = HV + (lam * .6)[:, None] * (Ad @ HV - HV); HV[mouth, :2] = keepm[:, :2]; o_ = np.argsort(Mx); HV[mouth[o_], 2] = nd.uniform_filter1d(HV[mouth[o_], 2], 5)
+for _ in range(13): HV = HV + (lam * .6)[:, None] * (Ad @ HV - HV); HV[mouth, :2] = keepm[:, :2]; o_ = np.argsort(Mx); HV[mouth[o_], 2] = nd.uniform_filter1d(HV[mouth[o_], 2], 5)
 def hnorm(V, F):
     n = np.zeros_like(V); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
     for k in range(3): np.add.at(n, F[:, k], fn)
