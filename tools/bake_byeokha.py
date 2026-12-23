@@ -112,7 +112,7 @@ def eyefit(P):
 for k in ('face', 'iris', 'spark', 'lash'):
     a = parts[k]; B = eyefit(a['P']); a['D'] = {j: eyefit(a['P'] + d) - B for j, d in a['D'].items()}; a['P'] = B
 UP, LO = [eyefit(np.c_[c[:, :2], np.full(len(c), .08)] + H)[:, :2] - H[:2] for c in (UP, LO)]
-im = Image.new('RGB', (64, 16)); [im.paste(c, (i * 16, 0, i * 16 + 16, 16)) for i, c in enumerate([(20, 17, 24), (142, 92, 92), (98, 94, 108), (0, 0, 0)])]; im.save(f'{OUT}/lash.webp', lossless=True)
+im = Image.new('RGB', (64, 16)); [im.paste(c, (i * 16, 0, i * 16 + 16, 16)) for i, c in enumerate([(44, 36, 50), (150, 100, 98), (98, 94, 108), (0, 0, 0)])]; im.save(f'{OUT}/lash.webp', lossless=True)
 for n in ('robe', 'legs', 'skin'): parts[n] = part(HM, HD, n); parts[n]['J'] = RE[parts[n]['J']]
 print('face y', parts['face']['P'][:, 1].min(), parts['face']['P'][:, 1].max(), 'z', parts['face']['P'][:, 2].max(), 'eye out', shape(EYE[None])[0] - H)
 
@@ -146,16 +146,20 @@ line = np.exp(-((yy - m - .0012 * np.cos((xx - CX) * 90)) / .00135) ** 2) * lip 
 for sg in (-1, 1): tint(g(CX + sg * .175, .345, .062, .022), (.97, .74, .76), .3)                   # 눈 밑의 옅은 홍조
 Image.fromarray((a.clip(0, 1) * 255).astype('u1')).save(f'{OUT}/face.webp', quality=92, method=6)
 
-# ---- 눈동자: 비취색. 방사 결, 짙은 테, 아래쪽 반사광 ----
+# ---- 눈동자: 맑은 비취색. 가장자리는 옅은 옥빛과 라일락, 동공 둘레는 따뜻한 금빛, 위에는 눈꺼풀 그늘 ----
 S = 1024; yy, xx = np.mgrid[0:S, 0:S] / S * 2 - 1; ang = np.arctan2(yy, xx); r = np.hypot(xx * 1.06, yy); rng = np.random.default_rng(3)
-def fib(n, k): t = np.linspace(-np.pi, np.pi, n + 1); v = rng.random(n + 1); v[-1] = v[0]; return np.interp(ang, t, v) * k
+def fib(n): t = np.linspace(-np.pi, np.pi, n + 1); v = rng.random(n + 1); v[-1] = v[0]; return np.interp(ang, t, v)
 mix = lambda A, B, t: A * (1 - t[..., None]) + B * t[..., None]; C = lambda h: np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.
-v = sm(-.8, .85, yy); fb = fib(90, 1) * .5 + fib(37, 1) * .5; E1 = lambda x0, y0, rx, ry, a=.0, b=1.: 1 - sm(a, b, np.hypot((xx - x0) / rx, (yy - y0) / ry))
-im = mix(C('0b4a4c') * np.ones((S, S, 3)), C('1f9c7c'), v); im = mix(im, C('8fe8b8'), sm(.12, .85, yy) * (1 - sm(.74, .9, r)) * .85)                 # 위는 깊은 청록, 아래로 갈수록 맑은 민트
-im = mix(im, C('e9f7c4'), E1(0, .62, .46, .24) * .75); im *= (.93 + .12 * sm(.2, .8, fb) * sm(.3, .55, r))[..., None]                              # 아래쪽에 고이는 빛. 결은 은은하게만
-im = mix(im, C('0a3a4a'), np.exp(-((r - .60) / .035) ** 2) * sm(.35, -.35, yy) * .4)                                                             # 안쪽 겹테
-im = mix(im, C('06252f'), sm(.80, .87, r)); im = mix(im, C('051e28'), sm(.0, -.8, yy) * .72)                                                     # 또렷한 테와 윗눈꺼풀 그늘
-pr = np.hypot(xx / .235, (yy + .02) / .33); im = mix(im, C('041a22'), 1 - sm(.9, 1.06, pr)); im = mix(im, C('2a8f8c'), E1(0, .16, .13, .12) * .6)     # 세로로 긴 동공
-im = mix(im, C('9fdcf0'), E1(-.02, -.62, .5, .16) * .35); im = mix(im, np.ones(3), 1 - sm(.8, 1.05, np.hypot((xx + .2) / .115, (yy + .36) / .15))); im = mix(im, np.ones(3), (1 - sm(.7, 1.1, np.hypot((xx - .3) / .06, (yy - .4) / .07))) * .8)
+E1 = lambda x0, y0, rx, ry, a=.0, b=1., t=0.: 1 - sm(a, b, np.hypot(((xx - x0) * np.cos(t) + (yy - y0) * np.sin(t)) / rx, ((yy - y0) * np.cos(t) - (xx - x0) * np.sin(t)) / ry))
+im = mix(C('479c86') * np.ones((S, S, 3)), C('93dcb6'), sm(-.45, .55, yy)); side = sm(.36, .74, r)
+im = mix(im, C('a4dccb'), side * (.55 + .35 * np.abs(np.cos(ang))) * .85)                                                                          # 가장자리의 옅은 옥빛
+im = mix(im, C('bdbbe0'), side * E1(.62, .12, .36, .6) * .5); im = mix(im, C('bdbbe0'), side * E1(-.62, .12, .36, .6) * .5)                       # 양옆에 스미는 라일락
+im = mix(im, C('ffe9b0'), E1(0, .34, .50, .46) * .72); im = mix(im, C('fff8df'), E1(0, .66, .42, .24) * .8)                                         # 동공 아래에 고이는 금빛
+fb = fib(64) * .6 + fib(29) * .4; im *= (.95 + .09 * sm(.25, .8, fb) * sm(.28, .5, r))[..., None]
+rim = sm(.70, .84, r + .05 * np.abs(np.cos(ang))) * (.62 + .38 * np.abs(np.cos(ang))); im = mix(im, C('24595f'), rim * .92); im = mix(im, C('173a48'), sm(.83, .90, r))   # 양옆이 두꺼운 짙은 청록 테
+im = mix(im, C('2b5a63'), sm(.12, -.42, yy) * .82)                                                                                              # 눈꺼풀 그늘
+pr = np.hypot(xx / .165, (yy + .02) / .29); im = mix(im, mix(C('16333f') * np.ones((S, S, 3)), C('3d3350'), sm(-.25, .25, yy)), 1 - sm(.86, 1.12, pr))   # 위는 남색, 아래는 보랏빛인 갸름한 동공
+im = mix(im, np.ones(3), E1(-.25, -.34, .17, .088, .78, 1.05, -.75)); im = mix(im, np.ones(3), E1(-.36, -.17, .05, .04, .7, 1.1, -.75) * .85)       # 비스듬한 빛 두 점
+im = mix(im, np.ones(3), E1(.33, .36, .055, .08, .6, 1.1, .4) * .75)
 Image.fromarray((im.clip(0, 1) * 255).astype('u1')).resize((512, 512), Image.LANCZOS).save(f'{OUT}/iris.webp', quality=93, method=6)
 print({k: v['v'] for k, v in meta['parts'].items()}, len(buf))
