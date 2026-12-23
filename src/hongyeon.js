@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { V, sin, cos, PI, max, min, abs, pow, lerp, clamp, smooth, damp, patch, toon, mesh, lathe } from './util.js';
 import { loadModel } from './body.js';
-import { Hero, Chain, CLIPS } from './hero.js';
+import { Hero, Chain } from './hero.js';
+import { PIPE_CLIPS, PipeIK } from './kiseru.js';
+import { gait } from './gait.js';
 import { edge, DS, f3 } from './cloth.js';
 import * as DATA from '../model/hongyeon/hongyeon.js';
 
-const T = Object.fromEntries(['skin', 'hand', 'front', 'back'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [n, t]; }));
+const T = Object.fromEntries(['skin', 'hand', 'front', 'back', 'coat'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return [n, t]; }));
 
 // 눈은 텍스처에 그려져 있으므로, 눈꺼풀을 셰이더로 덧그려 감는다
 // 안치마 주름: uv.x = 2 + 주름의 깊이
@@ -18,27 +20,27 @@ export const HAIR = `{float l=floor(vH.y*.5),t=vH.y-l*2.,cp=step(2.5,l),id=floor
   float n=vn(vec2(a,t*1.6+id*5.)),m=vn(vec2(a*3.3+7.,t*4.+id*3.));vec3 c=mix(vec3(.50,.40,.315),vec3(.64,.53,.43),smoothstep(.18,.60,n*.7+m*.3));c=mix(c,vec3(.80,.71,.62),smoothstep(.62,.85,n)*.6);
   c*=mix(1.,.62,(1.-cp)*pow(e,4.));c*=mix(.74,1.,mix(smoothstep(0.,.30,t),1.,cp));float y=vR.y+.014*(vn(vec2(a*1.6,3.))-.5);c=mix(c,vec3(.93,.88,.82),(smoothstep(1.628,1.645,y)-smoothstep(1.655,1.675,y))*smoothstep(.25,.6,n)*.65*step(l,.5));
   float ln=vn(vec2(mix(u*15.+id*9.,u*150.,cp),t*1.1+id));c*=1.-.11*smoothstep(.56,.72,ln);c*=vec3(.95,.935,.96);if(l>.5&&l<1.5)c*=vec3(.52,.44,.43);diffuseColor.rgb=c;}`;
-// 소매가 넓어서 팔이 가슴을 가로지르는 각도를 줄인다
-const arm = p => ({ ...p, ...(p.shR ? { shR: [p.shR[0], min(p.shR[1], p.shR[1] * .45), p.shR[2]] } : {}), ...(p.shL ? { shL: [p.shL[0], max(p.shL[1], p.shL[1] * .45), p.shL[2]] } : {}) }), WIDE = Object.fromEntries(Object.entries(CLIPS).map(([k, c]) => [k, { ...c, keys: c.keys.map(([t, p]) => [t, arm(p)]) }]));
+// 치마가 다리를 피해 덮인다: 몸 중심축에서 옷감 쪽으로 쏜 선이 다리를 지나면 그 바깥까지 천을 밀어낸다
+const DRAPE = `uniform vec3 la[6],lb[6];uniform float lr[6];uniform vec3 ax0,ax1;attribute float sk;`, drape = mg => `if(sk>.01){vec3 P=transformed;float ya=clamp((ax0.y-P.y)/max(ax0.y-ax1.y,.1),0.,1.);vec3 AX=vec3(mix(ax0.xz,ax1.xz,ya),P.y).xzy;vec2 dv=P.xz-AX.xz;float R=max(length(dv),1e-4),N=R;vec3 o=vec3(dv.x,0.,dv.y)/R;
+  for(int i=0;i<6;i++){vec3 d2=lb[i]-la[i],r=AX-la[i];float e=dot(d2,d2),f=dot(d2,r),c=dot(o,r),b=dot(o,d2),dn=e-b*b,s=dn>1e-5?max((b*f-c*e)/dn,0.):0.;float t=clamp((b*s+f)/e,0.,1.);s=t*b-c;if(s<.02)continue;vec3 q=AX+o*s-la[i]-d2*t;float rr=lr[i],h=length(q.xz),m=length(vec2(max(h-rr,0.)/.15,max(abs(q.y)-rr,0.)/(q.y<0.?.42:.16)));float k=1.-smoothstep(0.,1.,m);N=max(N,mix(R,max(R,s+rr+${mg}+R*.06),k));}
+  transformed.xz=AX.xz+o.xz*mix(R,N,smoothstep(0.,.6,sk));}`, MARGIN = { black: '.006', back: '.018', coat: '.028', gold: '.031' };
 
 export class Hongyeon extends Hero {
-  constructor(parent) { super(parent, loadModel(DATA, 'hongyeon/')); this.mood = .6; this.clips = WIDE; this.bodyR.drape = .35; this.bodyR.weight = 2.2; }
-  stand(t, br) { // 장죽을 느슨하게 들고, 한 팔은 소매를 늘어뜨린다
-    return { hips: [0, .22, .14], spine: [-.03, -.09, -.15], chest: [-.03 + br * .02, -.08, -.10], head: [.03 + sin(t * .5) * .02, .04 + sin(t * .31) * .10, .05], shR: [-.34 + br * .01, 0, -.50], elR: [-1.55, 0, -.25], wrR: [.30, -.6, -.10], shL: [.04, 0, .52 + br * .01], elL: [-.32, 0, -.10], wrL: [.08, 0, -.05], hpR: [-.34, -.28, -.20], knR: [.50, 0, 0], anR: [-.10, 0, .04], hpL: [.03, .10, -.11], off: [.038, -.004 + br * .005, 0] };
-  }
+  constructor(parent) { super(parent, loadModel(DATA, 'hongyeon/')); this.mood = .6; this.clips = PIPE_CLIPS; this.ik = new PipeIK(this.J, this.AT.hips.y, this.hipZ); this.bodyR.drape = .35; this.bodyR.weight = 2.2; }
   build(scene, AT, J) {
-    const U = this.hemU = { hP: { value: 1 }, rimC: { value: new THREE.Color(0xffa070) }, tint: { value: new THREE.Color(1, 1, 1) }, dye: { value: 0 }, lid: { value: 0 } }, B = this.bodyR, G = n => this.mdl.geometry(n);
+    const U = this.hemU = { hP: { value: 1 }, rimC: { value: new THREE.Color(0xffa070) }, tint: { value: new THREE.Color(1, 1, 1) }, dye: { value: 0 }, lid: { value: 0 }, la: { value: Array.from({ length: 6 }, () => V()) }, lb: { value: Array.from({ length: 6 }, () => V()) }, lr: { value: [.062, .062, .058, .058, .066, .066] }, ax0: { value: V() }, ax1: { value: V() } }, B = this.bodyR, skirtB = new Set(this.mdl.META.bones.flatMap((b, i) => b[0].startsWith('skirt') ? [i] : [])), G = n => { const g = this.mdl.geometry(n), I = g.attributes.skinIndex.array, W = g.attributes.skinWeight.array; if (MARGIN[n]) g.setAttribute('sk', new THREE.BufferAttribute(Float32Array.from({ length: I.length / 4 }, (_, i) => { let s = 0; for (let k = 0; k < 4; k++) if (skirtB.has(I[i * 4 + k])) s += W[i * 4 + k] / 255; return s; }), 1)); return g; };
     const vR = { uniforms: U, vPars: 'varying vec3 vR;varying vec2 vH;', vBegin: 'vR=position;vH=uv;', fPars: 'varying vec3 vR;varying vec2 vH;uniform float hP,dye,lid;uniform vec3 rimC,tint;' };
     // 두 번째 의상은 다홍만 다른 색으로 물들인다. 옷 안쪽은 어두운 안감
-    const DYE = '{vec3 c=diffuseColor.rgb;float k=smoothstep(.45,.75,(c.r-max(c.g,c.b))/max(c.r,.001))*dye;diffuseColor.rgb=mix(c,tint*dot(c,vec3(.5,.3,.2))*2.2,k);if(!gl_FrontFacing)diffuseColor.rgb=mix(vec3(.17,.014,.022),tint*.10,dye);}', silk = map => toon(0xffffff, { rim: 0, side: DS, shade: '.34,.24,.28', map, ...vR, fColor: 'diffuseColor.rgb*=.86;' + DYE, fOut: edge('.12') });
+    const DYE = '{vec3 c=diffuseColor.rgb;float k=smoothstep(.45,.75,(c.r-max(c.g,c.b))/max(c.r,.001))*dye;diffuseColor.rgb=mix(c,tint*dot(c,vec3(.5,.3,.2))*2.2,k);if(!gl_FrontFacing)diffuseColor.rgb=mix(vec3(.095,.010,.018),tint*.10,dye);}', dr = n => ({ ...vR, vPars: vR.vPars + DRAPE, vSkin: drape(MARGIN[n]) }), silk = (map, n) => toon(0xffffff, { rim: 0, side: DS, shade: '.34,.24,.28', map, ...(n ? dr(n) : vR), fColor: '{vec3 c=diffuseColor.rgb;diffuseColor.rgb=mix(vec3(dot(c,vec3(.4,.4,.2))),c,.90)*vec3(.70,.80,.84);}' + DYE, fOut: edge('.12') });
     const M = this.M = {
       skin: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.skin, ...vR, fColor: LID }), hand: toon(0xfbebf6, { rim: .05, shade: '.38,.24,.25', map: T.hand, ...vR }), lash: new THREE.MeshBasicMaterial({ color: 0x1c0a0c }),
-      front: silk(T.front), back: silk(T.back), black: toon(0x1f1d21, { rim: .10, side: DS, shade: '.10,.09,.14', ...vR, fColor: PLEAT, fOut: edge('.10') }), boot: toon(0x17151a, { rim: .2 }), red: toon(0x8a1c22, { rim: .1 }), leaf: toon(0x8c161e, { rim: .2, side: DS, ...vR, fColor: DYE }),
+      front: silk(T.front), back: silk(T.back, 'back'), coat: silk(T.coat, 'coat'), black: toon(0x1f1d21, { rim: .10, side: DS, shade: '.10,.09,.14', ...dr('black'), fColor: PLEAT, fOut: edge('.10') }), boot: toon(0x17151a, { rim: .2 }), red: toon(0x8a1c22, { rim: .1 }), leaf: toon(0x8c161e, { rim: .2, side: DS, ...vR, fColor: DYE }),
       hair: toon(0xffffff, { rim: .04, shade: '.42,.31,.20', ...vR, fColor: HAIR }),
-      gold: toon(0xc48f48, { rim: .3, metal: 1 }), lac: toon(0x1a1216, { rim: .6, gloss: 1.5 }), cord: toon(0x8a1a22, { rim: .3 }), blade: new THREE.MeshStandardMaterial(),
+      gold: toon(0xc48f48, { rim: .3, metal: 1 }), trim: toon(0xc48f48, { rim: .3, metal: 1, ...dr('gold') }), lac: toon(0x1a1216, { rim: .6, gloss: 1.5 }), cord: toon(0x8a1a22, { rim: .3 }), blade: new THREE.MeshStandardMaterial(),
     };
     M.skin.emissive.set(0x1c1210); M.hand.emissive.set(0x1c1210);
-    for (const n of ['skin', 'hand', 'black', 'front', 'back', 'boot', 'hair', 'red', 'leaf', 'gold', 'lash']) { const o = B.add(G(n), M[n], n !== 'gold' && n !== 'lash', n !== 'gold' && n !== 'lash'); if (n === 'lash') this.lash = o; if (n === 'skin') o.receiveShadow = false; /* 앞머리 그림자가 얼굴을 덮지 않게 */ if (o.children[0]) o.children[0].material.uniforms.w.value = n === 'skin' ? .0010 : n === 'hair' ? .0009 : .0013; if (M[n].userData.out) M[n].userData.out.uniforms.col.value = new THREE.Color(...(n === 'hair' ? [.62, .40, .27] : n === 'skin' || n === 'hand' ? [.28, .10, .09] : [.05, .02, .025])); }
+    for (const n of ['skin', 'hand', 'black', 'front', 'back', 'coat', 'boot', 'hair', 'red', 'leaf', 'gold', 'lash']) { const o = B.add(G(n), M[n === 'gold' ? 'trim' : n], n !== 'gold' && n !== 'lash', n !== 'gold' && n !== 'lash'); if (n === 'lash') this.lash = o; if (n === 'skin') o.receiveShadow = false; /* 앞머리 그림자가 얼굴을 덮지 않게 */ if (o.children[0]) o.children[0].material.uniforms.w.value = n === 'skin' ? .0010 : n === 'hair' ? .0009 : .0013; if (M[n].userData.out) M[n].userData.out.uniforms.col.value = new THREE.Color(...(n === 'hair' ? [.62, .40, .27] : n === 'skin' || n === 'hand' ? [.28, .10, .09] : [.05, .02, .025])); }
+    for (const k of ['black', 'back', 'coat']) { const o = M[k].userData.out; Object.assign(o.uniforms, U); o.vertexShader = DRAPE + o.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + drape(MARGIN[k])); }
     for (const k of ['front', 'back']) { const o = M[k].userData.out, f = o.vertexShader, i = f.lastIndexOf('}'); o.vertexShader = f.slice(0, i) + 'gl_Position=projectionMatrix*(inverse(projectionMatrix)*gl_Position*(1./(inverse(projectionMatrix)*gl_Position).w)+vec4(0.,0.,-.030,0.));' + f.slice(i); } // 겹친 소매 사이로 뒷겹의 외곽선이 비치지 않게 뒤로 물린다
     this.dyn.push(...B.meshes); this.pipe(scene, J);
   }
@@ -50,12 +52,15 @@ export class Hongyeon extends Hero {
     for (const [x, l, w, t, ph] of [[0, .75, .030, .3, 0], [.004, .55, .020, -.2, 2.1], [-.004, .95, .044, .1, 4.4]]) { const c = new Chain(scene, bowl, [x, .034, 0], 20, l, w, .001, smoke(ph), { dir: [t, 1, 0], stiff: .02, soft: .4, g: -4.2, air: 2.2, wf: u => .12 + 1.4 * u }); c.mesh.castShadow = false; c.mesh.children.forEach(o => o.visible = false); this.chains.push(c); }
     this.chains.push(this.tassel = new Chain(scene, P, [0, -.006, -.30], 9, .19, .0042, .0042, M.cord, { stiff: .05, wf: u => u < .35 ? .4 : u < .45 ? 1.9 : 1.5 + u }));
   }
+  living(o, s, dt) { this.keen = gait(o, s, .386, .382); super.living(o, s, dt); }
+  limbs(s, dt) { this.ik.update(s, dt); }
   setArmed() { this.armed = true; } // 손은 쥔 모양 그대로 조각되어 있다(tools/hongyeon/hand.py)
   setGear(w, a) { const u = this.hemU; u.rimC.value.set(w.mid).lerp(new THREE.Color(1, 1, 1), .25); u.dye.value = a.tint ? 1 : 0; u.tint.value.set(a.tint ?? 0xffffff); this.coal.material.color.set(w.mid).multiplyScalar(2.4); }
   update(dt, s) { // 소매가 몸통과 허벅지를 파고들지 않게
     const C = this.bodyR.sleeveCaps ||= [.175, .135, .135].map(r => ({ a: V(), b: V(), r })), J = this.J; J.hips.getWorldPosition(C[0].a); J.upper.getWorldPosition(C[0].b); ['R', 'L'].forEach((q, i) => { J['hp' + q].getWorldPosition(C[i + 1].a); J['kn' + q].getWorldPosition(C[i + 1].b); });
     const A = this.bodyR.armAxis ||= { L: V(), R: V() }, e = this.elP ||= V(); for (const q of ['L', 'R']) { J['wr' + q].getWorldPosition(A[q]).sub(J['el' + q].getWorldPosition(e)).normalize(); }
-    super.update(dt, s);
+    super.update(dt, s); const u = this.hemU; ['R', 'L'].forEach((q, i) => { const A = u.la.value, B = u.lb.value; J['hp' + q].getWorldPosition(A[i]); J['kn' + q].getWorldPosition(B[i]); A[i + 2].copy(B[i]); J['an' + q].getWorldPosition(B[i + 2]); A[i + 4].copy(B[i + 2]); J['an' + q].localToWorld(B[i + 4].set(0, -.06, .13)); });
+    J.hips.getWorldPosition(u.ax0.value); u.ax1.value.addVectors(u.lb.value[2], u.lb.value[3]).multiplyScalar(.5); u.ax1.value.lerp(u.ax0.value, .35).setY(u.ax0.value.y - .8);
   }
   express(dt, s) { // 눈 깜빡임, 맞거나 쓰러지면 감는다
     this.blink -= dt; if (this.blink < -.17) this.blink = 2 + Math.random() * 3.4; const u = this.hemU.lid, b = this.blink; if (this.lash) this.lash.visible = u.value < .3; u.value = s.mode === 'dead' ? damp(u.value, 1, 8, dt) : s.mode === 'hurt' ? damp(u.value, .7, 20, dt) : b < 0 ? sin(clamp(-b / .17) * PI) : damp(u.value, 0, 20, dt);

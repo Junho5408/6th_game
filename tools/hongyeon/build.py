@@ -42,5 +42,5 @@ if os.path.exists(__file__.replace('build.py', 'hair.py')): exec(open(__file__.r
 def weld(names):
     P = np.concatenate([PARTS[k][0] for k in names]); n = np.concatenate([PARTS[k][1] for k in names]).copy(); _, i = np.unique(np.round(P * 4e3).astype(int), axis=0, return_inverse=True); i = i.ravel(); a = np.zeros((i.max() + 1, 3)); np.add.at(a, i, n); m = a[i]; ok = (m * n).sum(1) > .3; n[ok] = (m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9))[ok]; o = 0
     for k in names: p = PARTS[k]; PARTS[k] = (p[0], n[o:o + len(p[0])], *p[2:]); o += len(p[0])
-weld(['front', 'back'])
+weld(['front', 'back', 'coat'])
 save(OUT + '/hongyeon.js', PARTS)

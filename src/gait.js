@@ -8,11 +8,11 @@ const at = (K, u) => { // 주기적으로 이어지는 곡선
   return [1, 2, 3].map(c => { const p = [g(i - 1)[c], g(i)[c], g(i + 1)[c], g(i + 2)[c]], h = t1 - t0, m1 = (p[2] - p[0]) / (T(i + 1) - T(i - 1)) * h, m2 = (p[3] - p[1]) / (T(i + 2) - T(i)) * h, a = t * t, b = a * t; return (2 * b - 3 * a + 1) * p[1] + (b - 2 * a + t) * m1 + (-2 * b + 3 * a) * p[2] + (b - a) * m2; });
 };
 const TH = .3928, SH = .4567, FT = .104; // 허벅지·정강이·발 높이
-const reach = (l, p) => { const a = l[0] + p, b = a + l[1], f = b + l[2], c = FT * cos(f), s = sin(f); return TH * cos(a) + SH * cos(b) + max(c - .045 * s, c + .125 * s); }; // 골반에서 뒤꿈치·발끝 중 낮은 쪽까지
-export function gait(o, s) {
+const reach = (l, p, TH, SH) => { const a = l[0] + p, b = a + l[1], f = b + l[2], c = FT * cos(f), s = sin(f); return TH * cos(a) + SH * cos(b) + max(c - .045 * s, c + .125 * s); }; // 골반에서 뒤꿈치·발끝 중 낮은 쪽까지
+export function gait(o, s, TA = TH, SA = SH) {
   const w = smooth(1.4, 4.2, s.speed); if (s.mode !== 'ground' || w <= 0) return 0;
   const k = smooth(6.4, 8.8, s.speed), u = s.phase / (PI * 2), leg = v => { const a = at(JOG, v), b = at(SPR, v); return a.map((x, i) => lerp(x, b[i], k)); }, R = leg(u), L = leg(u + .5), c = cos(u * PI * 2 - .25), b2 = cos(u * PI * 4 - 1.25);
-  const lean = lerp(.10, .30, k), tip = .04 + k * .06, low = max(reach(R, tip), reach(L, tip)) - (TH + SH + FT), h2 = (u * 2 - Math.floor(u * 2)) / 2, fly = pow(sin(PI * clamp((h2 - .31) / .19, 0, 1)), 1.5) * lerp(.035, .065, k), arm = clamp(c, -1, 1);
+  const lean = lerp(.10, .30, k), tip = .04 + k * .06, low = max(reach(R, tip, TA, SA), reach(L, tip, TA, SA)) - (TA + SA + FT), h2 = (u * 2 - Math.floor(u * 2)) / 2, fly = pow(sin(PI * clamp((h2 - .31) / .19, 0, 1)), 1.5) * lerp(.035, .065, k), arm = clamp(c, -1, 1);
   const mine = {
     hips: [tip, -c * lerp(.16, .22, k), sin(u * PI * 2) * .05], spine: [lean * .55, c * lerp(.10, .14, k), -sin(u * PI * 2) * .035], chest: [lean * .45 + b2 * .02, c * lerp(.16, .22, k), 0], head: [-lean * .92 - b2 * .015, -c * lerp(.10, .14, k), 0],
     hpR: [R[0], -.02, -.03], knR: [R[1], 0, 0], anR: [R[2], 0, 0], hpL: [L[0], .02, .03], knL: [L[1], 0, 0], anL: [L[2], 0, 0],

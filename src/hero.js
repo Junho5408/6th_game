@@ -344,11 +344,12 @@ export class Hero {
   update(dt, s) {
     this.t += dt; const J = this.J, cur = this.cur, k = s.clip ? 34 : s.mode === 'dash' ? 26 : 13 + 21 * (this.keen || 0); // keen: 전용 달리기는 자세를 바짝 따라간다
    
-    const tgt = s.clip ? sampleClip(s.clip, s.clipT) : locomotion(s, this.t, this.stand);
+    const tgt = s.clip && !s.clip.keys[0][1].fr ? sampleClip(s.clip, s.clipT) : locomotion(s, this.t, this.stand);
     if (!s.clip) this.living(tgt, s, dt);
     for (const j of JOINTS) { const a = cur[j], b = tgt[j] || REST[j] || Z, q = k * (LAG[j] || 1); for (let i = 0; i < 3; i++) a[i] = damp(a[i], b[i], q, dt); if (j !== 'off') J[j].rotation.set(a[0], a[1], a[2]); }
     J.hips.position.set(cur.off[0], cur.off[1], cur.off[2] + this.hipZ);
     for (const [q, x] of [['R', -1], ['L', 1]]) { const up = clamp((-cos(cur['sh' + q][0]) * cos(cur['sh' + q][2]) + .75) * .5, 0, .8); J['cl' + q].rotation.z = damp(J['cl' + q].rotation.z, x * up * .42, 16, dt); } // 팔을 들면 어깨도 따라 올라간다
+    this.limbs?.(s, dt); // 손발의 자리로 푸는 동작(홍연)
     let spin = 0; if (s.clip?.spin) spin = smooth(0, 1, (s.clipT - s.clip.spin[0]) / (s.clip.spin[1] - s.clip.spin[0])) * s.clip.spin[2];
     this.spinG.rotation.set(s.flip || 0, spin, s.lean || 0, 'YXZ'); this.root.position.copy(s.pos); this.root.rotation.y = s.yaw;
     this.hemU.hP.value = damp(this.hemU.hP.value, s.power, 6, dt); this.M.blade.emissiveIntensity = .3 + this.hemU.hP.value * .9;

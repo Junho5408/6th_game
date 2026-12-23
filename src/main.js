@@ -9,6 +9,7 @@ import { buildWorld, groundAt, pathX, colliders, SUN, sunView, ARENA } from './w
 import { Hero, CLIPS } from './hero.js';
 import { FX } from './fx.js';
 import { jade } from './jade.js';
+import { smoke } from './smoke.js';
 import { Enemy, RED } from './enemy.js';
 import { UI } from './ui.js';
 import { sfx, startAudio, toggleMute } from './audio.js';
@@ -134,9 +135,9 @@ function updateClones(dt) {
   if (o.t > 1.4) { sfx('boom'); fx.ring(o.c, 6.5, .9); fx.ring(o.c, 4, .6); fx.burst(o.c.clone().setY(o.c.y + .6), 130, 11, { g: 2, life: .9, size: .2 }); dust(o.c, 40); for (let i = 0; i < 8; i++) fx.beam(o.c.clone().setY(o.c.y + .9), i * PI / 4, 5.5, .5); G.shake = .4; G.stop = .1; fx.flash(o.c.clone().setY(o.c.y + 1.5), 50); for (const e of G.enemies) if (!e.dead && hypot(e.pos.x - o.c.x, e.pos.z - o.c.z) < 6) strike(e, 2.6, 11, V(e.pos.x - o.c.x, 0, e.pos.z - o.c.z).normalize()); G.octo = null; }
 }
 G.clones = [];
-const jd = jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts: () => ghostParts(), groundAt, colliders, scene }); G.jade = jd;
+const jd = jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts: () => ghostParts(), groundAt, colliders, scene }); G.jade = jd; const sm = smoke({ G, hero, fx, sfx, strike, dust, chest, dirOf, groundAt, scene, model: () => model }); G.smoke = sm;
 function cast() {
-  if (hero.clip.rift || hero.clip.grove) return jd.cast(hero.clip);
+  if (hero.clip.rift || hero.clip.grove) return jd.cast(hero.clip); if (hero.clip.smoke || hero.clip.lotus) return sm.cast(hero.clip);
   const d = dirOf(hero.yaw), far = V(hero.pos.x + d.x * 6, 0, hero.pos.z + d.z * 6), t0 = hero.target;
   if (hero.clip === CLIPS.clones) { sfx('skill'); const c = t0 && !t0.dead && t0.pos.distanceTo(hero.pos) < 11 ? t0.pos.clone() : far; for (const [i, a] of [[0, -.95], [1, .95], [2, 0]]) { const y = hero.yaw + a, f = hero.pos.clone().add(V(sin(y) * (i < 2 ? 1.7 : .4), 0, cos(y) * (i < 2 ? 1.7 : .4))), v = c.clone().sub(f).setY(0), l = v.length(); f.y = groundAt(f.x, f.z) + max(0, hero.pos.y - groundAt(hero.pos.x, hero.pos.z)); const to = f.clone().addScaledVector(v.normalize(), max(4.5, l + 2)); to.y = groundAt(to.x, to.z); sendClone(f, to, .85, 1.2, 4); } G.shake = .08; dust(hero.pos, 14); return; }
   if (hero.clip === CLIPS.octo) { G.octo = { t: 0, n: 0, a: hero.yaw, c: t0 && !t0.dead ? t0.pos.clone() : hero.pos.clone().addScaledVector(d, 5) }; fx.ring(hero.pos, 3, .9); fx.burst(chest(), 50, 4, { g: -1, size: .2, life: .8 }); return; }
@@ -202,7 +203,7 @@ function step(dt) {
   model.bladePoints(bA, bB); fx.trail(!!h.clip && model.armed && !h.clip?.ult && h.clipT < (h.clip.trail ?? h.clip.dur * .75), bA, bB, dt);
   for (const e of G.enemies) e.g.visible = !G.panel && !(e.dead && e.deadT > 1.3); // 장비창에서는 캐릭터만 보이게
   if (!G.panel && G.started) for (const e of G.enemies) e.update(dt, G); else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = 0;
-  updateShots(dt); updateClones(dt); jd.update(dt); for (const e of G.enemies) e.close = hypot(e.pos.x - cam.position.x, e.pos.z - cam.position.z) < 3.7; if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
+  updateShots(dt); updateClones(dt); jd.update(dt); sm.update(dt); for (const e of G.enemies) e.close = hypot(e.pos.x - cam.position.x, e.pos.z - cam.position.z) < 3.7; if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
 }
 var gp; function ghostParts() { if (!gp) { gp = []; model.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.visible) gp.push([o, false]); }); model.dyn.forEach(o => gp.push([o, true])); } return gp.filter(([o]) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }); }
 let ptrDown = false; addEventListener('pointerup', e => { if (K.atk === e.pointerId) K.atk = 0; }); addEventListener('pointerdown', () => ptrDown = true, true); cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) K.atk = e.pointerId; });
