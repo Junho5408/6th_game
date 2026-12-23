@@ -90,7 +90,7 @@ $('bGear').onclick = () => press('gear'); // pointerdown으로 열면 뒤이은 
 $('close').onclick = () => setPanel(false);
 // 손맛: 타격 순간의 멈칫·흔들림·화각 세기
 const FEEL = [.45, 1, 1.7], setFeel = i => { G.feel = FEEL[i] ?? 1; store('ug.f', i); document.querySelectorAll('#feel button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-pressed', j === i); }); };
-document.querySelectorAll('#feel button').forEach((b, i) => b.onclick = () => setFeel(i)); setFeel(+(save('ug.f') ?? 1));
+document.querySelectorAll('#feel button').forEach((b, i) => b.onclick = () => setFeel(i)); setFeel(+(save('ug.f') ?? 2));
 function setPanel(v) { if (hero.dead) return; G.panel = v; if (v && G.fov) { G.kick = G.kickS = 0; cam.fov = G.fov; cam.updateProjectionMatrix(); } $('panel').hidden = !v; $('hud').classList.toggle('off', v); if (v) { G.prevStats = null; ui.drawPanel(); document.exitPointerLock?.(); hero.clip = null; G.lock = null; } else lockPtr(); }
 function setGlow(v) { bloom.enabled = v; $('glow').textContent = '빛 번짐 효과: ' + (v ? '켬' : '끔'); if (G.started) ui.toast('빛 번짐 효과 ' + (v ? '켬' : '끔'), 1); try { localStorage.setItem('ug.glow', v ? 1 : 0); } catch { } }
 $('glow').onclick = () => setGlow(!bloom.enabled); if (save('ug.glow') === '0') setGlow(false);
