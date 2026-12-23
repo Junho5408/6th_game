@@ -308,7 +308,7 @@ export class Hero {
   resetPhysics() { this.root.updateMatrixWorld(true); this.skirts.forEach(k => k.reset()); this.chains.forEach(c => c.reset()); this.bodyR.resetHair(); }
   express(dt, s) { // 표정: 깜빡임 / 전투 / 기합 / 피격
     this.blink -= dt; if (this.blink < -.16) this.blink = 1.8 + Math.random() * 3.2; const c = s.clip, b = this.blink;
-    const w = s.mode === 'dead' ? { close: 1, browSad: .5 } : s.mode === 'hurt' ? { close: .6, browSad: .7, browAngry: .4, mouthE: .55 } : c && s.clipT < c.dur * .6 && (c === CLIPS.a3 || c === CLIPS.a5 || c.cast) ? { browAngry: 1, eyeAngry: .6, mouthA: .5 } : s.armed || c ? { browAngry: .85, eyeAngry: .5, frown: .35 } : { smile: .35, eyeAngry: .12 };
+    const w = s.mode === 'dead' ? { close: 1, browSad: .5 } : s.mode === 'hurt' ? { close: .6, browSad: .7, browAngry: .4, mouthE: .55 } : c && s.clipT < c.dur * .6 && (c === CLIPS.a3 || c === CLIPS.a5 || c.shout || c.cast) ? { browAngry: 1, eyeAngry: .6, mouthA: .5 } : s.armed || c ? { browAngry: .85, eyeAngry: .5, frown: .35 } : { smile: .35, eyeAngry: .12 };
     if (b < 0) w.close = 1; this.bodyR.express(w, dt);
   }
   skinCloth(dt) {
@@ -355,7 +355,7 @@ export class Hero {
     ['R', 'L'].forEach((q, i) => { J['hp' + q].getWorldPosition(legs[i * 2].a); J['kn' + q].getWorldPosition(legs[i * 2].b); legs[i * 2 + 1].a.copy(legs[i * 2].b); J['an' + q].getWorldPosition(legs[i * 2 + 1].b); legs[i * 2 + 1].r = .075; });
     const [c0, c1] = this.hairCaps; J.spine.getWorldPosition(c0.a); J.upper.getWorldPosition(c0.b); c1.a.copy(c0.b); J.neck.getWorldPosition(c1.b);
     this.acc = min(this.acc + dt, .05); const h = 1 / 60, wind = { x: 2.6, z: 1.4 };
-    while (this.acc >= h) { this.acc -= h; for (const k of this.skirts) k.step(h, this.t, legs, wind, s.floor); for (const c of this.chains) c.step(h, this.t, [torso], wind); this.bodyR.stepHair(h, this.t, this.hairCaps, pushOut); }
+    while (this.acc >= h) { this.acc -= h; for (const k of this.skirts) k.step(h, this.t, legs, wind, s.floor); for (const c of this.chains) c.step(h, this.t, [torso], wind); this.bodyR.stepHair(h, this.t, this.hairCaps, pushOut, legs); }
     this.skinCloth(dt); this.express(dt, s); for (const k of this.skirts) k.draw(); this.panel?.draw(); for (const c of this.chains) c.draw(this.fwd);
   }
   bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .15)); this.sword.localToWorld(b.set(0, 0, .98)); }

@@ -24,10 +24,11 @@ export class Body {
   constructor(scene, hips, mdl) { // hips를 담을 부모
     this.scene = scene; this.mdl = mdl; const { META } = mdl; this.J = {}; this.meshes = []; this.faces = [];
     const bones = [], inv = [], q = V();
-    for (const [n, p, x, y, z] of META.bones) {
-      const j = this.J[n] = new THREE.Bone(), P = META.bones[p]; if (P) { j.position.set(x - P[2], y - P[3], z - P[4]).applyQuaternion(HANG[side(P[0])]); this.J[P[0]].add(j); } else hips.add(j);
-      if (!/^hair|Thumb|Index|Middle|Ring|Little|upper|cl/.test(n)) j.rotation.order = 'YXZ'; j.userData.base = j.position.clone();
-      inv.push(new THREE.Matrix4().makeRotationFromQuaternion(HANG[side(n)]).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z))); bones.push(j);
+    const TB = new THREE.Quaternion(); for (const [i, [n, p, x, y, z]] of META.bones.entries()) {
+      const B = META.bind?.[i], // 기준 자세가 T자가 아닌 모델: [위치, T자로 펴는 회전]
+         j = this.J[n] = new THREE.Bone(), P = META.bones[p]; if (P) { j.position.set(x - P[2], y - P[3], z - P[4]).applyQuaternion(HANG[side(P[0])]); this.J[P[0]].add(j); } else hips.add(j);
+      if (!/^hair|^skirt|Thumb|Index|Middle|Ring|Little|upper|cl/.test(n)) j.rotation.order = 'YXZ'; j.userData.base = j.position.clone();
+      inv.push(new THREE.Matrix4().makeRotationFromQuaternion(B ? TB.set(B[3], B[4], B[5], B[6]).premultiply(HANG[side(n)]) : HANG[side(n)]).multiply(new THREE.Matrix4().makeTranslation(...(B ? [-B[0], -B[1], -B[2]] : [-x, -y, -z])))); bones.push(j);
     }
     this.skeleton = new THREE.Skeleton(bones, inv); this.springs(); this.hand = { L: {}, R: {} };
   }
@@ -50,6 +51,12 @@ export class Body {
     for (const [k, m] of [['mouth', flat(T.mouth, 0xd8c0c0)], ['white', flat(T.white, 0xd9d6e2)], ['iris', flat(T.iris, 0xffffff, 1)], ['spark', flat(T.spark, 0xffffff, 2)], ['line', flat(T.line, 0x57303a, 3)], ['lash', flat(T.lash, 0x3a2030, 4)], ['brow', flat(T.brow, brow, 5)]]) { const o = this.add(geometry('f_' + k), m, false); o.castShadow = false; o.renderOrder = m.userData.order || 0; }
   }
   express(w, dt) { for (const [m, names] of this.faces) names.forEach((n, i) => m.morphTargetInfluences[i] = damp(m.morphTargetInfluences[i], w[n] || 0, n === 'close' ? 38 : 14, dt)); }
+  // 치마는 앞으로 든 허벅지(뒤쪽 가닥은 뒤로 뻗은 허벅지)를 따라 들린다
+  followLeg(s, d) {
+    const J = this.J, p = s.j.position, f = p.z > .05 ? 1 : p.z < -.05 ? -1 : 0; let q = null, m = 0;
+    for (const [k, x] of [['hpL', 1], ['hpR', -1]]) { if (p.x * x < -.03) continue; const z = T.set(0, -1, 0).applyQuaternion(J[k].quaternion).z, w = f ? z * f : abs(z) * .6; if (w > m) { m = w; q = J[k].quaternion; } }
+    if (q) d.applyQuaternion(QL.identity().slerp(q, min(1, m * 4) * (abs(p.x) < .03 ? .7 : 1)));
+  }
   // 손가락 굽힘: [검지, 중지, 약지, 소지], 엄지
   pose(s, curl, thumb) {
     const x = s === 'L' ? -1 : 1, J = this.J; ['Index', 'Middle', 'Ring', 'Little'].forEach((f, i) => { const c = curl[i]; for (let k = 0; k < 3; k++) J[f + k + s].rotation.set(k ? 0 : (1.5 - i) * (c < .5 ? .05 : 0), 0, x * c * [1.35, 1.5, 1.0][k]); });
@@ -57,17 +64,17 @@ export class Body {
   }
   springs() {
     const { META, REST } = this.mdl;
-    this.sp = []; for (const [n, p] of META.bones) { const j = this.J[n]; if (!n.startsWith('hair')) continue; const c = j.children[0]; if (!c) continue; const len = c.position.length(), depth = META.bones[p][0] === 'head' ? 0 : this.sp.find(s => s.j === this.J[META.bones[p][0]]).depth + 1; this.sp.push({ j, len, depth, dir: c.position.clone().normalize(), a: V(), b: V(), root: depth ? this.sp.find(s => s.j === this.J[META.bones[p][0]]).root : n, tip: REST[c.name || META.bones.find(b => this.J[b[0]] === c)[0]].y }); }
-    const low = {}; for (const s of this.sp) low[s.root] = min(low[s.root] ?? 9, s.tip); for (const s of this.sp) s.front = low[s.root] > REST.head.y - .1; // 앞머리·짧은 가닥은 단단하게
+    this.sp = []; for (const [n, p] of META.bones) { const j = this.J[n]; if (!/^(hair|skirt)/.test(n)) continue; const c = j.children[0]; if (!c) continue; const len = c.position.length(), skirt = n.startsWith('skirt'), depth = !/^(hair|skirt)/.test(META.bones[p][0]) ? 0 : this.sp.find(s => s.j === this.J[META.bones[p][0]]).depth + 1; this.sp.push({ j, len, depth, skirt, dir: c.position.clone().normalize(), a: V(), b: V(), root: depth ? this.sp.find(s => s.j === this.J[META.bones[p][0]]).root : n, tip: REST[c.name || META.bones.find(b => this.J[b[0]] === c)[0]].y }); }
+    const low = {}; for (const s of this.sp) low[s.root] = min(low[s.root] ?? 9, s.tip); for (const s of this.sp) s.front = !s.skirt && low[s.root] > REST.head.y - .1; // 앞머리·짧은 가닥은 단단하게
   }
   resetHair() { for (const s of this.sp) { s.j.quaternion.identity(); s.j.updateMatrixWorld(true); s.j.children[0].getWorldPosition(s.a); s.b.copy(s.a); } }
-  stepHair(h, t, caps, push) {
+  stepHair(h, t, caps, push, legs = []) {
     for (const s of this.sp) {
       const { j, len } = s, P = j.parent; j.updateWorldMatrix(false, false); P.matrixWorld.decompose(X, QP, S); X.setFromMatrixPosition(j.matrixWorld); if (X.distanceToSquared(s.a) > 4) return this.resetHair();
-      D.copy(s.dir).applyQuaternion(QP); const st = s.front ? .5 : s.depth ? .035 : .12; T.subVectors(s.a, s.b).multiplyScalar(s.front ? .8 : .93); s.b.copy(s.a); s.a.add(T); s.a.y -= 6 * h * h;
+      D.copy(s.dir); if (s.skirt && !s.depth) this.followLeg(s, D); D.applyQuaternion(QP); const st = s.skirt ? (s.depth ? .06 : .16) : s.front ? .5 : s.depth ? .035 : .12; T.subVectors(s.a, s.b).multiplyScalar(s.front ? .8 : s.skirt ? .87 : .93); s.b.copy(s.a); s.a.add(T); s.a.y -= 6 * h * h;
       const g = sin(t * 2.1 + s.depth * .8 + X.x * 6) * .5 + .5; if (!s.front) { s.a.x += 2.4 * g * h * h; s.a.z += 1.3 * g * h * h; }
-      s.a.lerp(T.copy(D).multiplyScalar(len).add(X), st); for (const c of caps) push(s.a, c, .012);
-      T.subVectors(s.a, X).normalize(); const lim = s.front ? .93 : s.depth ? .72 : .8, d = T.dot(D); if (d < lim) { T.addScaledVector(D, -d).normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(D, lim); s.b.lerp(s.a, .5); } // 꺾임 한계: 머리가 얼굴을 덮지 않게
+      s.a.lerp(T.copy(D).multiplyScalar(len).add(X), st); for (const c of s.skirt ? legs : caps) push(s.a, c, s.skirt ? .05 : .012);
+      T.subVectors(s.a, X).normalize(); const lim = s.skirt ? (s.depth ? .9 : .7) : s.front ? .93 : s.depth ? .72 : .8, d = T.dot(D); if (d < lim) { T.addScaledVector(D, -d).normalize().multiplyScalar(Math.sqrt(1 - lim * lim)).addScaledVector(D, lim); s.b.lerp(s.a, .5); } // 꺾임 한계: 머리가 얼굴을 덮지 않게
       s.a.copy(X).addScaledVector(T, len); T.applyQuaternion(QP.invert()); j.quaternion.setFromUnitVectors(s.dir, T); j.updateMatrixWorld(true);
     }
   }
@@ -78,7 +85,7 @@ export class Body {
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); return geo;
   }
 }
-const X = V(), D = V(), T = V(), S = V(), QP = new THREE.Quaternion();
+const X = V(), D = V(), T = V(), S = V(), QP = new THREE.Quaternion(), QL = new THREE.Quaternion();
 // 몸판 표면 위의 점: 높이 y, 각도 a (0 = 정면, + = 왼쪽)
 export function surfaceOf(geo, REST) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setIndex(geo.index); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), spine = ['hips', 'spine', 'chest', 'upper', 'neck'].map(n => REST[n]);

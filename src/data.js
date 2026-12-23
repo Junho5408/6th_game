@@ -57,7 +57,25 @@ const MUBOK = [
     desc: '재처럼 흐린 색이라 분신과 본체를 가려내기 어렵다.', passive: '생명력이 크다',
     robe: 0x4a4b52, inner: 0xc4bdb0, trim: 0xb7b2a8, sash: 0x7c1420, under: 0xa39c90, pants: 0x2b2b31, leather: 0x2e211c, wrap: 0x77736c, jade: 0x59d3a6, hem: 0x8c1a28, hem2: 0x2c2a36 },
 ];
+// 타일라: 검 두 자루와 겉옷 두 벌
+const STAR = [
+  { id: 'juhwang', name: '주황 성광검', hanja: '星光劍', stars: 5, atk: 112, cr: 0.12, cd: 0.12,
+    desc: '손안에 접혀 있다가 빛처럼 뻗어 나오는 외날검.', passive: '치명타 확률이 높다',
+    core: 0xfff0d0, mid: 0xff7a2a, edge: 0xb0203a, blade: 0x2a2d40 },
+  { id: 'cheonghwang', name: '청백 성광검', hanja: '星霜劍', stars: 4, atk: 94, cr: 0.04, cd: 0.3,
+    desc: '서리처럼 푸른 빛을 두른 외날검.', passive: '치명타 피해가 크다',
+    core: 0xe8f8ff, mid: 0x4aa8ff, edge: 0x5a48e0, blade: 0x2a2d40 },
+];
+const COAT = [
+  { id: 'hangseong', name: '항성 외투', hanja: '恒星外套', stars: 5, hp: 260, def: 36, speed: 1.08,
+    desc: '주황 테를 두른 남색 외투. 원작 그대로의 차림이다.', passive: '이동 속도 +8%',
+    robe: 0x33364c, inner: 0x9cc4ee, trim: 0xe08038, sash: 0x1d1f2a, hem: 0xe08038 },
+  { id: 'simya', name: '심야 외투', hanja: '深夜外套', stars: 4, hp: 420, def: 58, speed: 1.0,
+    desc: '검게 물들이고 붉은 테를 두른 외투.', passive: '생명력이 크다',
+    robe: 0x24232b, inner: 0x9a9aa8, trim: 0xa82234, sash: 0x141318, hem: 0xb02438, tint: 0xa89aa4, dye: true },
+];
 export const CHARS = [
   { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },
   { id: 'gildong', name: '홍길동', hanja: '洪吉童', title: '팔도를 누비는 의적', desc: '분신과 함께 달려드는 도술 검객. 여덟 분신이 사방에서 몰아친다.', e: '분신술', q: ['팔도분신', '八道分身'], weapons: HWANDO, armors: MUBOK, hat: true },
+  { id: 'taila', name: '타일라', hanja: 'TAILA', title: '별빛을 뽑는 검', desc: '빠르게 베고 낮게 멈추는 검객. 원작 모델: Partaevil (CC BY 4.0)', e: '성광참', q: ['유성검우', '流星劍雨'], weapons: STAR, armors: COAT },
 ];
