@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""VRoid(VRM 0.x) 캐릭터를 게임용 경량 데이터로 변환한다.
+사용법: python3 tools/bake.py 원본.vrm model/
+ - 얼굴/머리/손/몸을 꺼내고 원래 옷은 버린다. 몸 표면을 부풀려 도포 몸판과 바지·장화를 만든다.
+ - 성인 검사 비율로 조정(다리 길게, 머리 작게)하고 앞머리를 가운데서 갈라 넘긴다.
+필요: numpy, pillow"""
+import sys, io, json, struct, base64, math
+import numpy as np
+from PIL import Image
+
+SCALE, LEG, HEAD = .995, 1.08, .93
+src, out = sys.argv[1], sys.argv[2].rstrip('/')
+b = open(src, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]
+CT = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+def acc(i):
+    a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]; c = NC[a['type']]
+    return np.frombuffer(B, CT[a['componentType']], a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c)
+N = g['nodes']; par = {c: i for i, x in enumerate(N) for c in x.get('children', [])}; F = np.array([-1, 1, -1.])  # VRM0은 -Z를 봄 → +Z로
+def wpos(i):
+    p = np.zeros(3)
+    while i is not None: p = p + np.array(N[i].get('translation', [0, 0, 0])); i = par.get(i)
+    return p * F
+
+# ---- 뼈대 ----
+H = {'hips': 'hips', 'spine': 'spine', 'chest': 'chest', 'upperChest': 'upper', 'neck': 'neck', 'head': 'head'}
+for s, S in (('left', 'L'), ('right', 'R')):
+    H.update({s + 'Shoulder': 'cl' + S, s + 'UpperArm': 'sh' + S, s + 'LowerArm': 'el' + S, s + 'Hand': 'wr' + S, s + 'UpperLeg': 'hp' + S, s + 'LowerLeg': 'kn' + S, s + 'Foot': 'an' + S})
+    for f in ('Thumb', 'Index', 'Middle', 'Ring', 'Little'):
+        for k, q in enumerate(('Proximal', 'Intermediate', 'Distal')): H[s + f + q] = f'{f}{k}{S}'
+node = {}
+for h in g['extensions']['VRM']['humanoid']['humanBones']:
+    if h['bone'] in H: node[h['node']] = H[h['bone']]
+hc = 0
+def walk(i):  # 머리카락 뼈
+    global hc
+    if 'HairJoint' in N[i].get('name', '') : node[i] = f'hair{hc}'; hc += 1
+    for c in N[i].get('children', []): walk(c)
+walk(next(i for i, x in enumerate(N) if x.get('name') == 'J_Bip_C_Head'))
+order = []
+def topo(i):
+    if i in node: order.append(i)
+    for c in N[i].get('children', []): topo(c)
+for r in range(len(N)):
+    if r not in par: topo(r)
+idx = {i: k for k, i in enumerate(order)}
+def up(i):
+    while i is not None and i not in idx: i = par.get(i)
+    return i
+parent = [idx.get(up(par.get(i)), -1) for i in order]; old = np.array([wpos(i) for i in order]); names = [node[i] for i in order]
+def lin(nm):
+    if nm[:2] in ('hp', 'kn'): return np.array([1, LEG, 1]) * SCALE
+    if nm == 'head' or nm.startswith('hair'): return np.array([.97, 1.03, 1]) * SCALE * HEAD
+    return np.ones(3) * SCALE
+M = np.array([lin(x) for x in names]); new = np.zeros_like(old)
+for k, p in enumerate(parent): new[k] = old[k] * SCALE if p < 0 else new[p] + M[p] * (old[k] - old[p])
+sole = new[names.index('anL')][1] - old[names.index('anL')][1] * SCALE; new[:, 1] -= sole
+def skin(mesh):
+    a = mesh['primitives'][0]['attributes']; sk = g['skins'][next(x['skin'] for x in N if 'mesh' in x and g['meshes'][x['mesh']] is mesh)]['joints']
+    J = acc(a['JOINTS_0']).astype(int); W = acc(a['WEIGHTS_0']).astype(float); J = np.vectorize(lambda j: idx.get(up(sk[j]), 0))(J); W /= W.sum(1, keepdims=True)
+    P = acc(a['POSITION']) * F; Q = sum(W[:, k:k + 1] * ((P - old[J[:, k]]) * M[J[:, k]] + new[J[:, k]]) for k in range(4))
+    return dict(P=Q, N=acc(a['NORMAL']) * F, U=acc(a['TEXCOORD_0']).astype(float), J=J, W=W)
+def pick(d, tris):
+    v, inv = np.unique(tris, return_inverse=True); return {k: x[v] for k, x in d.items()} | {'I': inv.reshape(-1, 3)}
+def joinp(L):
+    o = {k: np.concatenate([x[k] for x in L]) for k in 'PNUJW'}; c = 0; I = []
+    for x in L: I.append(x['I'] + c); c += len(x['P'])
+    return o | {'I': np.concatenate(I)}
+face, body, hair = g['meshes']; tri = lambda q: acc(q['indices']).astype(int).reshape(-1, 3)
+mname = lambda q: g['materials'][q['material']]['name']; parts = {}
+
+# ---- 얼굴 ----
+fd = skin(face); hp = new[names.index('head')]; T = face['primitives'][0]['targets']
+KEEP = {'browAngry': 5, 'browSad': 8, 'eyeAngry': 11, 'close': 12, 'smile': 25, 'frown': 23, 'mouthA': 29, 'mouthE': 32}
+D = {k: acc(T[i]['POSITION']) * F * M[names.index('head')] for k, i in KEEP.items()}
+for key, m in {'mouth': 'FaceMouth', 'white': 'EyeWhite', 'iris': 'EyeIris', 'skin': '_Face_00_SKIN', 'line': 'FaceEyeline', 'lash': 'FaceEyelash', 'brow': 'FaceBrow', 'spark': 'EyeHighlight'}.items():
+    t = np.concatenate([tri(q) for q in face['primitives'] if m in mname(q)]); v = np.unique(t); p = pick(fd, t); p['D'] = {k: x[v] for k, x in D.items()}
+    if key == 'skin':  # 코 그림자 얼룩을 막기 위해 매끈한 법선과 섞음
+        c = hp + np.array([0, .065, .0]); e = (p['P'] - c) * np.array([1.15, .5, 1.]); e /= np.linalg.norm(e, axis=1, keepdims=True); f = np.clip((p['P'][:, 2:3] - hp[2]) / .05, 0, 1) * .8; p['N'] = p['N'] * (1 - f) + e * f
+    parts['f_' + key] = p
+
+# ---- 머리카락 ----
+hd = skin(hair); L = []; wisp = 0; top = hd['P'][:, 1].max(); PART = .012
+for q in hair['primitives']:
+    if '_02' in mname(q): continue  # 머리핀 제외
+    p = pick(hd, tri(q)); P = p['P']; lo = P[:, 1].min()
+    if lo > hp[1] + .01 and P[:, 2].max() < hp[2] + .125 and P[:, 2].max() > hp[2] + .06 and P[:, 2].min() > hp[2] - .02:  # 앞머리
+        c = np.array([0, 0, hp[2] - .02]); t = np.clip((top - P[:, 1]) / (top - lo), 0, 1); x = P[t > .8].mean(0)[0]; s = 1 if x > PART else -1; ax = abs(x - PART)
+        ctr = np.zeros_like(P); bins = np.linspace(0, 1, 9)  # 끝으로 갈수록 가늘게
+        cb = np.array([P[abs(t - z) < .12].mean(0) if (abs(t - z) < .12).any() else [np.nan] * 3 for z in bins])
+        for k in range(3): ok = ~np.isnan(cb[:, k]); ctr[:, k] = np.interp(t, bins[ok], cb[ok, k])
+        w = 1 - .86 * np.clip((t - .45) / .55, 0, 1)[:, None] ** 1.6; w = np.hstack([w, np.ones_like(w), w]); P0 = P
+        def comb(sweep, thin, longer, lift):  # 가르마에서 옆으로 빗어 넘긴다
+            q = ctr + (P0 - ctr) * w * np.array([thin, 1, thin]); r = q - c; a = np.arctan2(r[:, 0], r[:, 2]) + s * sweep; R = np.hypot(r[:, 0], r[:, 2]) * (1 + lift * np.sin(t * np.pi)); return np.stack([np.sin(a) * R, top - (top - q[:, 1]) * longer, np.cos(a) * R + c[2]], 1)
+        if ax < .03 and wisp < 3: L.append({**p, 'P': comb(t ** 1.5 * (.1 + .07 * wisp), .42, 1 - t * (.04 + .05 * wisp), .06)}); wisp += 1  # 이마에 흘러내린 잔머리
+        p['P'] = comb(t ** .95 * (.47 - ax * 1.5), 1, 1 + t * np.clip(.16 + ax * 7.5, 0, .75), .045)
+    L.append(p)
+parts['hair'] = joinp(L)
+bd = skin(body); cap = [q for q in body['primitives'] if 'HairBack' in mname(q)]; parts['cap'] = pick(bd, tri(cap[0]))
+
+# ---- 손·목 피부 ----
+bp = [tri(q) for q in body['primitives'] if 'Body_00_SKIN' in mname(q)]; main = bp[0]; y = bd['P'][:, 1]; ax = abs(bd['P'][:, 0]); neck = new[names.index('neck')]
+cen = lambda t: bd['P'][t].mean(1); c = cen(main)
+parts['skin'] = pick(bd, np.concatenate([main[(c[:, 1] > neck[1] - .06) & (abs(c[:, 0]) < .1)], bp[2], main[abs(c[:, 0]) > .5]]))
+parts['scalp'] = pick(bd, bp[3])
+
+# ---- 몸판: 용접 → 세분 → 매끈하게 → 부풀리기 ----
+_, inv = np.unique(np.round(bd['P'], 4), axis=0, return_inverse=True); inv = inv.ravel(); first = np.zeros(inv.max() + 1, int); first[inv] = np.arange(len(inv))
+I = inv[np.concatenate([main, bp[1]])]; P = bd['P'][first]; W = np.zeros((len(P), len(names))); np.add.at(W, (np.arange(len(P))[:, None], bd['J'][first]), bd['W'][first])
+I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]
+def subdiv(P, W, I):
+    E = np.sort(np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]), 1); u, iv = np.unique(E, axis=0, return_inverse=True); iv = iv.ravel() + len(P); k = len(I); a, b2, c2 = iv[:k], iv[k:2 * k], iv[2 * k:]
+    return np.vstack([P, P[u].mean(1)]), np.vstack([W, W[u].mean(1)]), np.concatenate([np.stack(t, 1) for t in ((I[:, 0], a, c2), (a, I[:, 1], b2), (c2, b2, I[:, 2]), (a, b2, c2))])
+def normals(P, I):
+    f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); nn = np.zeros_like(P)
+    for k in range(3): np.add.at(nn, I[:, k], f)
+    return nn / (np.linalg.norm(nn, axis=1, keepdims=True) + 1e-12)
+def relax(P, I, it, lam):
+    E = np.unique(np.sort(np.concatenate([I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]]), 1), axis=0); lam = np.broadcast_to(lam, len(P))[:, None]
+    for _ in range(it):
+        s = np.zeros_like(P); d = np.zeros(len(P))
+        for a, b2 in ((0, 1), (1, 0)): np.add.at(s, E[:, a], P[E[:, b2]]); np.add.at(d, E[:, a], 1)
+        P = P + lam * (s / np.maximum(d, 1)[:, None] - P)
+    return P
+hip = new[names.index('hpL')]; knee = new[names.index('knL')]; ank = new[names.index('anL')]
+P, W, I = subdiv(P, W, I); torso = (abs(P[:, 0]) < .13) & (P[:, 1] > hip[1]); P = relax(P, I, 14, np.where(torso, .5, .18)); W = relax(W, I, 4, .5)
+nn = relax(normals(P, I), I, 3, .5); s = lambda a, b2, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b2 - a), 0, 1)); yy = P[:, 1]
+off = np.full(len(P), .011); leg = yy < hip[1] - .02; k = s(knee[1] - .1, knee[1] - .02, yy)
+off = np.where(leg, .006 + k * (.012 + .012 * s(knee[1] + .2, knee[1] + .02, yy)), off)  # 바지는 무릎께가 넉넉, 장화는 딱 붙게
+P2 = P + nn * off[:, None]; n2 = normals(P2, I); c = P2[I].mean(1); arm = abs(c[:, 0]) > .24
+def shell(sel, uv):
+    t = I[sel]; v, iv = np.unique(t, return_inverse=True); J4 = np.argsort(-W[v], 1)[:, :4]; w4 = np.take_along_axis(W[v], J4, 1); w4 /= w4.sum(1, keepdims=True)
+    return dict(P=P2[v], N=n2[v], U=uv(P2[v]), J=J4, W=w4, I=iv.reshape(-1, 3))
+parts['robe'] = shell((c[:, 1] > hip[1] - .05) & (c[:, 1] < neck[1] + .012), lambda p: np.stack([p[:, 0] + p[:, 2] * .5, p[:, 1]], 1))
+parts['legs'] = shell(c[:, 1] <= hip[1] + .06, lambda p: np.stack([(p[:, 0] - np.sign(p[:, 0]) * .07) * 4, np.where(p[:, 1] < knee[1], p[:, 1] / knee[1], 1 + (p[:, 1] - knee[1]) / (hip[1] - knee[1]))], 1))
+sh = next(q for q in body['primitives'] if 'Shoes' in mname(q)); parts['shoes'] = pick(bd, tri(sh))
+
+# ---- 저장 ----
+buf = bytearray(); meta = {'bones': [[a, p, *np.round(q, 5).tolist()] for a, p, q in zip(names, parent, new)], 'morphs': list(KEEP), 'parts': {}}
+def put(a):
+    while len(buf) % 4: buf.append(0)
+    o = len(buf); buf.extend(a.tobytes()); return o
+for key, p in parts.items():
+    m = {'v': len(p['P']), 'i': int(p['I'].size)}; w = np.round(p['W'] * 255).astype(int); w[np.arange(len(w)), w.argmax(1)] += 255 - w.sum(1)
+    nn = p['N'] / (np.linalg.norm(p['N'], axis=1, keepdims=True) + 1e-9)
+    m['o'] = [put(np.round(p['P'] * 16000).astype('<i2')), put(np.round(nn * 127).astype('i1')), put(np.round(p['U'] * 8000).clip(-32767, 32767).astype('<i2')), put(p['J'].astype('u1')), put(w.astype('u1')), put(p['I'].astype('<u2'))]
+    if 'D' in p: m['d'] = {k: put(np.round(x * 160000).clip(-32767, 32767).astype('<i2')) for k, x in p['D'].items() if abs(x).max() > 1e-5}
+    meta['parts'][key] = m
+assert len(names) < 256
+open(out + '/heroine.js', 'w').write('// tools/bake.py가 만든 파일입니다. 직접 고치지 마세요.\nexport const META = ' + json.dumps(meta, separators=(',', ':')) + ';\nexport const DATA = "' + base64.b64encode(bytes(buf)).decode() + '";\n')
+def img(k): i = g['images'][k]; v = g['bufferViews'][i['bufferView']]; return Image.open(io.BytesIO(B[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGBA')
+mp = {t['name']: g['textures'][t['textureProperties']['_MainTex']]['source'] for t in g['extensions']['VRM']['materialProperties']}
+def tx(name, key, size, fn=None):
+    a = img(next(v for k, v in mp.items() if key in k)).resize(size, Image.LANCZOS); a = fn(a) if fn else a; a.save(f'{out}/{name}.webp', quality=90, method=6)
+def iris(a):  # 눈동자: 깊은 남색 → 은청색
+    q = np.asarray(a).astype(float); l = q[..., :3].max(-1) / 255; h = q.shape[0]; t = np.clip(l * 1.15, 0, 1)[..., None]; c0, c1, c2 = map(np.array, ([14, 18, 46], [58, 104, 190], [206, 240, 255])); r = np.where(t < .5, c0 + (c1 - c0) * t * 2, c1 + (c2 - c1) * (t * 2 - 1)); return Image.fromarray(np.dstack([r, q[..., 3]]).astype('u1'))
+def bare(a):  # 쓰는 부분(목·손)만 남기고 나머지는 단색
+    q = np.asarray(a).copy(); mask = np.zeros(q.shape[:2], bool); u = parts['skin']['U'][parts['skin']['I']] * q.shape[0]
+    for t in u: lo, hi = np.floor(t.min(0)).astype(int) - 3, np.ceil(t.max(0)).astype(int) + 4; mask[max(lo[1], 0):hi[1], max(lo[0], 0):hi[0]] = True
+    q[~mask] = [240, 200, 178, 255]; q[..., 3] = 255; return Image.fromarray(q)
+opaque = lambda a: Image.fromarray(np.dstack([np.asarray(a)[..., :3], np.full(a.size[::-1], 255, 'u1')]))
+tx('face', '_Face_00_SKIN', (1024, 1024), opaque); tx('mouth', 'FaceMouth', (256, 256), opaque); tx('white', 'EyeWhite', (256, 128), opaque); tx('iris', 'EyeIris', (1024, 512), iris)
+tx('line', 'FaceEyeline', (1024, 256)); tx('lash', 'FaceEyelash', (1024, 256)); tx('brow', 'FaceBrow', (512, 128)); tx('spark', 'EyeHighlight', (512, 256)); tx('body', 'Body_00_SKIN', (1024, 1024), bare); tx('hair', 'HAIR_01', (512, 1024), opaque); tx('cap', 'HairBack', (512, 512))
+print({k: (v['v'], v['i'] // 3) for k, v in meta['parts'].items()}, 'bones', len(names), 'bytes', len(buf))

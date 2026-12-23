@@ -51,7 +51,7 @@ export function toon(color, o = {}) {
   const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, side: o.side ?? THREE.FrontSide, map: o.map || null });
   if (o.emissive) { m.emissive.set(o.emissive); m.emissiveIntensity = o.ei ?? 1; }
   return patch(m, {
-    uniforms: o.uniforms, fPars: o.fPars, fColor: o.fColor,
+    uniforms: o.uniforms, vPars: o.vPars, vBegin: o.vBegin, fPars: o.fPars, fColor: o.fColor,
     fOut: `${o.shade ? `{float sd=1.-clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))*.75+.002),0.,1.);outgoingLight+=diffuseColor.rgb*vec3(${o.shade})*sd;}` : ''}
       ${o.metal ? `{vec3 Rf=reflect(-normalize(vViewPosition),normalize(normal));float e=.22+smoothstep(-.25,.3,Rf.y)*.75+smoothstep(.5,.6,Rf.y)*(1.-smoothstep(.78,.9,Rf.y))*1.5;outgoingLight=diffuseColor.rgb*e+vec3(1.,.95,.85)*pow(max(Rf.y,0.),14.)*.7;}` : ''}
       float rimF=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.2);
@@ -63,7 +63,18 @@ export function toon(color, o = {}) {
 // 외곽선은 검정이 아니라 재질색을 어둡게 한 색 (color 객체를 공유해 장비 교체에도 따라감)
 const outMat = col => new THREE.ShaderMaterial({
   side: THREE.BackSide, uniforms: { w: { value: .0026 }, col: { value: col } },
-  vertexShader: `uniform float w;void main(){vec4 p=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);p.xyz+=n*w*clamp(-p.z*.42,.6,3.);gl_Position=projectionMatrix*p;}`,
+  vertexShader: `uniform float w;
+#include <common>
+#include <morphtarget_pars_vertex>
+#include <skinning_pars_vertex>
+void main(){
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <morphtarget_vertex>
+#include <skinning_vertex>
+vec4 p=modelViewMatrix*vec4(transformed,1.);vec3 n=normalize(normalMatrix*objectNormal);p.xyz+=n*w*clamp(-p.z*.42,.6,3.);gl_Position=projectionMatrix*p;}`,
   fragmentShader: `uniform vec3 col;void main(){gl_FragColor=vec4(col*vec3(.17,.1,.13)+vec3(.007,.005,.012),1.);}`,
 });
 export function mesh(geo, mat, parent, pos, outline = true) {

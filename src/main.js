@@ -163,7 +163,7 @@ function step(dt) {
   h.flip = max(0, h.flip - dt * 13); if (!m || !h.ground) h.stam = min(100, h.stam + (glide ? 0 : 22) * dt); else if (!(K.ShiftLeft || K.ShiftRight || K.tdash)) h.stam = min(100, h.stam + 22 * dt);
   h.speed = hypot(h.vel.x, h.vel.z); h.phase += dt * lerp(5, 12.4, smooth(0, 9, h.speed)) * smooth(.1, 1, h.speed); const foot = Math.floor(h.phase / PI); if (foot !== h.foot && mode === 'ground' && h.speed > 4.5 && !h.clip) dust(h.pos, 1); h.foot = foot;
   const armed = h.armT > 0 || G.enemies.some(e => !e.dead && e.state !== 'idle'); model.setArmed(!!armed);
-  model.update(dt, { pos: h.pos, yaw: h.yaw, mode, speed: h.clip ? 0 : h.speed, phase: h.phase, vy: h.vy, armed, glide, clip: h.clip, clipT: h.clipT, flip: PI * 2 - h.flip, lean: h.lean, floor: gy, power: h.clip || h.dashT > 0 ? 1 : armed ? .35 : .12 });
+  model.update(dt, { pos: h.pos, yaw: h.yaw, mode, speed: h.clip ? 0 : h.speed, phase: h.phase, vy: h.vy, armed, glide, clip: h.clip, clipT: h.clipT, flip: PI * 2 - h.flip, lean: h.lean, floor: gy, ground: groundAt, power: h.clip || h.dashT > 0 ? 1 : armed ? .35 : .12 });
   model.bladePoints(bA, bB); fx.trail(!!h.clip && h.clip !== CLIPS.burst && h.clipT < h.clip.dur * .75, bA, bB, dt);
   for (const e of G.enemies) e.g.visible = !G.panel && !(e.dead && e.deadT > 1.3); // 장비창에서는 캐릭터만 보이게
   if (!G.panel && G.started) for (const e of G.enemies) e.update(dt, G); else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = 0;

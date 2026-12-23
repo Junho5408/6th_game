@@ -55,9 +55,11 @@ export class FX {
   burst(pos, n, sp, o = {}) { const pal = o.pal || this.pal, v = V(); for (let i = 0; i < n; i++) { v.set(Math.random() - .5, Math.random() - .35, Math.random() - .5).normalize().multiplyScalar(sp * (.3 + Math.random())); if (o.dir) v.addScaledVector(o.dir, sp * Math.random()); this.p(pos, v, (o.life || .5) * (.5 + Math.random()), (o.size || .13) * (.5 + Math.random()), [pal.A, pal.B, pal.C][(Math.random() * 3) | 0], { g: o.g ?? 5, d: 3 }); } }
   // 이동 잔상
   ghost(meshes, pal = this.pal) {
-    const m = this.gM ||= new THREE.ShaderMaterial({ ...add, side: THREE.FrontSide, uniforms: { c: { value: new THREE.Color() }, a: { value: 1 } }, vertexShader: `varying float f;void main(){vec4 p=modelViewMatrix*vec4(position,1.);f=1.-abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}`, fragmentShader: `varying float f;uniform vec3 c;uniform float a;void main(){gl_FragColor=vec4(c*(.12+f*f*1.1)*a,1.);}` });
+    const m = this.gM ||= new THREE.ShaderMaterial({ ...add, side: THREE.FrontSide, uniforms: { c: { value: new THREE.Color() }, a: { value: 1 } }, vertexShader: `varying float f;\n#include <common>\n#include <morphtarget_pars_vertex>\n#include <skinning_pars_vertex>\nvoid main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <morphtarget_vertex>\n#include <skinning_vertex>\nvec4 p=modelViewMatrix*vec4(transformed,1.);f=1.-abs(dot(normalize(normalMatrix*objectNormal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}`, fragmentShader: `varying float f;uniform vec3 c;uniform float a;void main(){gl_FragColor=vec4(c*(.12+f*f*1.1)*a,1.);}` });
     const mat = m.clone(), g = new THREE.Group(); mat.uniforms.c.value.copy(pal.B).lerp(pal.C, Math.random() * .6);
-    for (const [s, dyn] of meshes) { const o = new THREE.Mesh(dyn ? s.geometry.clone() : s.geometry, mat); o.matrixAutoUpdate = false; o.matrix.copy(s.matrixWorld); o.frustumCulled = false; o.userData.own = dyn; g.add(o); }
+    let sk; // 몸은 그 순간의 뼈 자세를 복사해 얼린다
+    for (const [s, dyn] of meshes) { if (s.isSkinnedMesh) { if (!sk) { sk = new THREE.Skeleton(s.skeleton.bones, s.skeleton.boneInverses); sk.update(); sk.computeBoneTexture(); sk.update = () => {}; g.userData.sk = sk; } const o = new THREE.SkinnedMesh(s.geometry, mat); o.bind(sk, new THREE.Matrix4()); o.frustumCulled = false; g.add(o); continue; }
+      const o = new THREE.Mesh(dyn ? s.geometry.clone() : s.geometry, mat); o.matrixAutoUpdate = false; o.matrix.copy(s.matrixWorld); o.frustumCulled = false; o.userData.own = dyn; g.add(o); }
     this.scene.add(g); this.live.push({ o: g, m: mat, life: .38, t: 0, upd: e => { mat.uniforms.a.value = pow2(1 - e.t / e.life); }, group: true });
   }
   trail(on, a, b, dt) {
@@ -68,7 +70,7 @@ export class FX {
   }
   update(dt, h) {
     this.pm.uniforms.H.value = h;
-    for (let i = this.live.length - 1; i >= 0; i--) { const e = this.live[i]; e.t += dt; if (e.t >= e.life) { this.scene.remove(e.o); e.m.dispose(); if (e.group) e.o.children.forEach(c => c.userData.own && c.geometry.dispose()); this.live.splice(i, 1); continue; } if (e.m.uniforms.t) e.m.uniforms.t.value = e.t / e.life; e.upd?.(e, dt); }
+    for (let i = this.live.length - 1; i >= 0; i--) { const e = this.live[i]; e.t += dt; if (e.t >= e.life) { this.scene.remove(e.o); e.m.dispose(); if (e.group) e.o.userData.sk?.dispose(); if (e.group) e.o.children.forEach(c => c.userData.own && c.geometry.dispose()); this.live.splice(i, 1); continue; } if (e.m.uniforms.t) e.m.uniforms.t.value = e.t / e.life; e.upd?.(e, dt); }
     for (let i = 0; i < this.n; i++) { const q = this.pt[i]; if (q.l <= 0) { this.pc[i * 4 + 3] = 0; continue; } q.l -= dt; const k = Math.exp(-q.d * dt); q.vx *= k; q.vz *= k; q.vy = q.vy * k - q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const f = max(q.l / q.L, 0); this.pp.set([q.x, q.y, q.z], i * 3); this.pc.set([q.c.r * f * 1.7, q.c.g * f * 1.7, q.c.b * f * 1.7, q.l > 0 ? q.s * (.4 + f * .6) : 0], i * 4); }
     this.pg.attributes.position.needsUpdate = this.pg.attributes.c.needsUpdate = true;
     this.lp *= Math.exp(-9 * dt); this.light.intensity = this.lp;
