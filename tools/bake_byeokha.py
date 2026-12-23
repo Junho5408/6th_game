@@ -59,7 +59,7 @@ def loop(p):
 parts['face'] = loop(parts['face'])
 def balance(P):                                                                          # 비율 바로잡기: 볼을 채우고 턱까지의 길이를 늘리고, 관자놀이를 넓히고, 길쭉한 정수리를 낮춘다
     q = P - H; x, y = np.abs(q[:, 0]), q[:, 1].copy()
-    q[:, 0] *= 1 + .075 * np.exp(-((y + .008) / .022) ** 2) * sm(.008, .045, x) + .035 * sm(-.01, .05, y) * sm(.060, .086, x)
+    q[:, 0] *= 1 + .030 * np.exp(-((y + .008) / .022) ** 2) * sm(.008, .045, x) + .035 * sm(-.01, .05, y) * sm(.060, .086, x)
     q[:, 1] -= .0052 * sm(-.02, .034, -y) * (1 - sm(.05, .068, -y)); up = y > .1; q[up, 1] = .1 + (y[up] - .1) * .87
     return q + H
 parts['face']['P'] = balance(parts['face']['P'])
@@ -94,7 +94,7 @@ for a, b, c, t in (((.0585, .0600), (.0655, .0625), (.0705, .0660), .0026), ((.0
 ribbon([(.0645, .0550), (.0630, .0490), (.0600, .0430), (.0560, .0388)], lambda u: .0019 * (1 - u) ** .7, .125, ~brow, 14, side=.5)                                                                                        # 눈꼬리 아래
 ribbon([(.0560, .0385), (.0500, .0355), (.0430, .0336), (.0360, .0337), (.0300, .0355)], tap(.0008, .4), .375, ~brow, 20, side=.5)                                                                                    # 아랫눈썹 선
 ribbon([(.0235, .0530), (.0300, .0585), (.0380, .0625), (.0470, .0640), (.0560, .0637), (.0640, .0622)], tap(.0010, .45), .375, ~brow, 26, side=.5)                                                                   # 쌍꺼풀
-ribbon([(.0185, .0812), (.0250, .0828), (.0330, .0838), (.0420, .0836), (.0520, .0818), (.0610, .0790), (.0685, .0760)], lambda u: .0034 * min(1, (u + .05) / .18) ** .6 * (1 - u) ** .55, .625, brow, 30, lift=.0014, side=.5) # 눈썹
+ribbon([(.0200, .0775), (.0260, .0790), (.0335, .0799), (.0420, .0797), (.0510, .0781), (.0595, .0755), (.0665, .0727)], lambda u: .0034 * min(1, (u + .05) / .18) ** .6 * (1 - u) ** .55, .625, brow, 30, lift=.0014, side=.5) # 눈썹
 P = np.concatenate(LP) + H; nv = len(P); parts['lash'] = dict(P=P, N=np.tile([0., 0, 1], (nv, 1)), U=np.concatenate(LU), J=np.full((nv, 4), hi, 'u1') * np.array([1, 0, 0, 0], 'u1'), W=np.tile(np.array([255, 0, 0, 0], 'u1'), (nv, 1)), I=np.array(LI), D={k: np.concatenate(v) for k, v in LD.items()})
 # 눈 감기: 원본의 close 모프가 비어 있어 직접 만든다. 윗눈꺼풀 언저리의 점을 아랫눈꺼풀 선까지 내린다
 UP = spline(lid, 80)[0]; LO = spline([(.0192, .0400), (.0300, .0358), (.0420, .0338), (.0550, .0372), (.0635, .0445), (.0785, .0520)], 80)[0]
@@ -105,6 +105,13 @@ def shut(Q, lash):
     d = np.zeros_like(Q); d[:, 1] = -gap * w; d[:, 2] = .0022 * w * np.minimum(gap / .015, 1); return d
 fc = parts['face']; white = (fc['U'][:, 0] < .075) | (fc['U'][:, 0] > .925); d = shut(fc['P'] - H, False); d[white] = 0; fc['D']['close'] = d; parts['lash']['D']['close'] = shut(P - H, True)
 for k in ('iris', 'spark'): parts[k]['D']['close'] = np.tile([0, 0, -.022], (len(parts[k]['P']), 1))                     # 감은 눈 사이로 비치지 않게 물러난다
+# 눈 크기와 간격: 눈~턱 길이에 견준 비율로 맞춘다. 눈 둘레의 얼굴, 눈동자, 속눈썹, 표정이 함께 줄어든다
+def eyefit(P):
+    q = P - H; s = np.where(q[:, 0] >= 0, 1, -1); x, y = np.abs(q[:, 0]), q[:, 1].copy(); w = (1 - sm(.9, 2., np.hypot((x - .044) / .034, (y - .047) / .024))) * sm(.0, .018, x) * sm(.02, .05, q[:, 2]) * (1 - sm(.068, .084, x))   # 얼굴 옆선은 그대로 둔다
+    q[:, 0] = s * (x + w * (-.0012 - (x - .044) * .21)); q[:, 1] = y - w * (y - .047) * .19; return q + H
+for k in ('face', 'iris', 'spark', 'lash'):
+    a = parts[k]; B = eyefit(a['P']); a['D'] = {j: eyefit(a['P'] + d) - B for j, d in a['D'].items()}; a['P'] = B
+UP, LO = [eyefit(np.c_[c[:, :2], np.full(len(c), .08)] + H)[:, :2] - H[:2] for c in (UP, LO)]
 im = Image.new('RGB', (64, 16)); [im.paste(c, (i * 16, 0, i * 16 + 16, 16)) for i, c in enumerate([(20, 17, 24), (142, 92, 92), (98, 94, 108), (0, 0, 0)])]; im.save(f'{OUT}/lash.webp', lossless=True)
 for n in ('robe', 'legs', 'skin'): parts[n] = part(HM, HD, n); parts[n]['J'] = RE[parts[n]['J']]
 print('face y', parts['face']['P'][:, 1].min(), parts['face']['P'][:, 1].max(), 'z', parts['face']['P'][:, 2].max(), 'eye out', shape(EYE[None])[0] - H)
@@ -134,8 +141,8 @@ for s in (-1, 1):
 m = .4085                                                                              # 입술: 가운데가 진하고 가장자리로 풀린다
 lip = np.clip(1 - ((xx - CX) / .033) ** 2, 0, 1); cup = .0045 * np.exp(-((xx - CX) / .006) ** 2)
 up = np.clip((yy - (m - .0125 * lip ** .8 + cup)) / .004, 0, 1) * np.clip((m + .0165 * lip ** .7 - yy) / .005, 0, 1) * (np.abs(xx - CX) < .036)
-um = np.asarray(Image.fromarray((up * 255).astype('u1')).filter(ImageFilter.GaussianBlur(3))) / 255.; tint(um, (.90, .68, .68), .32)
-line = np.exp(-((yy - m - .0012 * np.cos((xx - CX) * 90)) / .00135) ** 2) * lip ** .35 * (np.abs(xx - CX) < .0325); a += (g(CX, m + .0085, .009, .0025) * .05)[..., None]; tint(g(CX, m + .023, .017, .0028), (.84, .64, .58), .4) # 입은 가는 선, 아랫입술 아래 옅은 그늘
+um = np.asarray(Image.fromarray((up * 255).astype('u1')).filter(ImageFilter.GaussianBlur(3))) / 255.; tint(um, (.92, .72, .72), .2)
+line = np.exp(-((yy - m - .0012 * np.cos((xx - CX) * 90)) / .00135) ** 2) * lip ** .35 * (np.abs(xx - CX) < .0325); a += (g(CX, m + .0085, .009, .0025) * .05)[..., None]; tint(g(CX, m + .023, .017, .0028), (.88, .72, .66), .2) # 입은 가는 선, 아랫입술 아래 옅은 그늘
 for sg in (-1, 1): tint(g(CX + sg * .175, .345, .062, .022), (.97, .74, .76), .3)                   # 눈 밑의 옅은 홍조
 Image.fromarray((a.clip(0, 1) * 255).astype('u1')).save(f'{OUT}/face.webp', quality=92, method=6)
 
