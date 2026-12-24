@@ -56,7 +56,8 @@ PE = 1.98; pb = np.cumsum(np.r_[0, [.34, .16, .50, .18, .44, .15, .60, .20, .40,
 def seam(k, y): p = pb[k]; f = ss(1.45, PE, abs(p)); return p * (1 - .11 * f * ss(.86, .66, y)) + (1 - f) * .022 * np.sin((.95 - y) * 7 + k * 2.3) * ss(.90, .6, y)   # 맨 앞 경계는 귀 뒤로 물러나며 옆머리를 내보낸다
 for k in range(len(pb) - 1):
     pm = (pb[k] + pb[k + 1]) / 2; f = ss(1.35, 1.75, abs(pm)); y1 = (.03 + .10 * abs(pm / 1.4) ** 2.4 + [.02, .035, .01, .025][k % 4]) * (1 - f) + .40 * f
-    a_ = np.linspace(np.pi / 2, 0, 20); y_ = np.r_[.845 + .1115 * np.sin(a_), .845 - (.845 - y1) * np.linspace(0, 1, 41)[1:]]; y_[0] -= 1e-5; n = len(y_); u = np.clip((.845 - y_) / (.845 - y1), 0, 1); L_, R_ = seam(k, y_), seam(k + 1, y_); m_, h_ = (L_ + R_) / 2, (R_ - L_) / 2
+    a_ = np.linspace(np.pi / 2, 0, 20); y_ = np.r_[.845 + .1115 * np.sin(a_), np.linspace(.845, .45, 27)[1:], *([np.linspace(.45, y1, 17)[1:]] if f > .01 else [np.linspace(.45, .32, 9)[1:], np.linspace(.32, y1, 14)[1:]])]; y_[0] -= 1e-5; n = len(y_)   # 이웃한 결끼리 같은 높이에서 나눠야 경계에 실금이 안 생긴다
+    u = np.clip((.845 - y_) / (.845 - y1), 0, 1); L_, R_ = seam(k, y_), seam(k + 1, y_); m_, h_ = (L_ + R_) / 2, (R_ - L_) / 2
     ts = .66 + .06 * ((k * 7) % 5) / 4; w_ = (1 - .34 * ss(ts, .93, u)) * (1 - np.clip((u - .80) / .20, 0, 1) ** 2.0 * .985); m_ = m_ * (1 - .20 * ss(.45, 1, u)) - np.sign(pm + .02) * (.24 + .22 * ((k * 3) % 4) / 3) * ss(.70, 1, u) ** 1.5 * (1 - .75 * f); up = .0035 * (k % 3) * ss(ts, .9, u)
     row = [(-1, 0), (-.86, .34), (-.6, .70), (-.3, .93), (0, 1), (.3, .93), (.6, .70), (.86, .34), (1, 0), (.4, -.9), (-.4, -.9), (-1, 0)]; dm = [.0030, .0016, .0024][k % 3] * ss(.0, .10, 1 - y_ / .9565 + .02) * np.minimum(1, w_ * 2.2) * (1 + .8 * ss(ts, .8, u))
     G = np.stack([mane(m_ + e * h_ * w_, y_, up + dm * b_) for e, b_ in row], 1); uv = np.stack([np.tile([HID[k * 3 % 7] + .02 + .96 * (e + 1) / 2 for e, _ in row], (n, 1)), np.repeat(np.linspace(.0, .985, n)[:, None], len(row), 1)], -1)
@@ -86,3 +87,4 @@ v_, f_ = PARTS['hair'][0], PARTS['hair'][4]; c_ = v_[f_]; k_ = (c_[:, :, 2].min(
 for t_ in np.round(np.stack([((c_[k_][:, :, 0] - HX0) / .26 + .5) * 1024, (.95 - c_[k_][:, :, 1]) / .26 * 1024], -1)).astype(np.int32): cv2.fillConvexPoly(im_, t_, 255)
 q_ = (np.abs(v_[:, 0] - HX0) < .035) & (v_[:, 1] > .815) & (v_[:, 1] < .85) & (v_[:, 2] > .165); w_ = (np.abs(HV[:, 0] - HX0) < .035) & (HV[:, 1] > .815) & (HV[:, 1] < .85); print('앞머리와 이마 사이', np.percentile(v_[q_, 2], [5, 50, 95]), np.percentile(HV[w_, 2], [5, 50, 95]))
 cv2.imwrite(OUT + '/shade.webp', cv2.resize(cv2.GaussianBlur(im_, (0, 0), 1.6), (512, 512), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 90])
+PARTS['hair'][2][:, 0] *= .5; assert PARTS['hair'][2].max() < 4.09   # uv는 4.09까지만 저장된다(1/8000 단위 16비트). 셰이더에서 가로를 두 배로 되돌린다
