@@ -81,7 +81,7 @@ ch = (TY < .585) & (abs(TA) < 1.02) & nd.binary_erosion(~nd.binary_dilation(hr, 
 # 눈썹은 앞머리에 끊겨 있어 원화의 자리와 굵기대로 잇는다: 안쪽이 굵고 거의 평평하게 바깥으로 가늘어진다
 bx, bt, bb = [25, 33, 45, 62, 80, 98, 118], [306, 300, 296, 291, 287, 285, 286.5], [306.4, 306.8, 304.2, 299, 293.8, 289.8, 288]; tp, bt_ = (cv2.GaussianBlur(np.interp(dxp, bx, v).astype('f4'), (0, 0), 6) for v in (bt, bb))
 al = (ss(-.8, .8, FY_ - tp) * ss(-.8, .8, bt_ - FY_) * ss(24.5, 26.5, dxp) * (1 - ss(100, 118, dxp) * .8) * (dxp < 118) * (.8 + .2 * ss(26, 48, dxp)))[..., None]; T = T * (1 - al * .92) + A(98, 106, 116) * al * .92
-cv2.imwrite(OUT + '/skin.webp', np.clip(T, 0, 255).astype('u1'), [cv2.IMWRITE_WEBP_QUALITY, 90])
+SKT = T.copy()      # 앞머리 그림자를 얹어 hair.py에서 저장한다
 # 목과 가슴: 턱 안쪽까지 올라오는 관
 hy = .748; q_ = ss(.655, .675, YY); RN = RR * (1 - q_) + NK * q_; SN = AX + DR * RN[..., None]; SN = SN[YY[:, 0] < hy]; YN, AN = YY[YY[:, 0] < hy], AZ[YY[:, 0] < hy]; tuv = lambda a, y: np.stack([np.clip((a + 1.75) / 3.5, .001, .999), (.95 - y) / .51], -1).reshape(-1, 2)
 v, n, f = grid(SN, True); put('skin', v, n, tuv(AN, YN), shoulderw(v, trunkw(v)), f)
