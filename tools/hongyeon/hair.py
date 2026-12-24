@@ -37,42 +37,42 @@ for s in (1, -1):
     side(s, [(.05, .925, .16), (.095, .868, .160), (.108, .80, .152), (.108, .73, .150), (.100, .655, .180), (.103, .57, .270), (.114, .48, .328), (.106, .385, .342)], .032, wf=frontw, n=42, tip=.42, th=.0075, tips=3, at=.60, fan=1.5, sw=.26, bend=.6)
     side(s, [(.05, .925, .15), (.100, .862, .142), (.114, .78, .136), (.117, .69, .140), (.112, .625, .182), (.126, .555, .258), (.140, .49, .306)], .030, wf=frontw, n=36, tip=.40, th=.0075, tips=2, at=.60, fan=1.6, sw=.28, bend=.6)
     side(s, [(.070, .84, .140), (.098, .785, .152), (.106, .73, .168), (.098, .66, .200), (.104, .58, .272), (.124, .50, .318), (.118, .43, .335)], .007, wf=frontw, n=36, tip=.35, th=.003)
-    side(s, [(.05, .93, .15), (.104, .87, .132), (.119, .79, .120), (.121, .73, .108), (.127, .67, .092), (.140, .58, .062), (.156, .48, .036)], .060, wf=hairw, n=36, root=.6, tip=.40, pw=1.2, tips=2, at=.65, bend=.6)
-    for L_, w_ in (([(.050, .900, .168), (.088, .850, .180), (.104, .790, .176), (.107, .735, .174), (.099, .690, .180)], .010),): side(s, L_, w_, wf=headw, n=26, tip=.35, th=.003)      # 뺨 옆에 흘러내린 잔가닥
+    for L_, w_ in (([(.040, .925, .150), (.086, .868, .166), (.103, .800, .170), (.108, .735, .172), (.102, .680, .184), (.090, .640, .200)], .010),): side(s, L_, w_, wf=headw, n=30, tip=.35, th=.003, root=.05)      # 뺨 옆에 흘러내린 잔가닥
 EY = [.955, .93, .90, .86, .82, .76, .70, .64, .57, .47, .36, .25, .15, .05, -.05, -.18]; EA = [.012, .062, .087, .100, .106, .114, .120, .134, .158, .190, .212, .222, .218, .204, .184, .160]; EB = [.120, .054, .027, .013, .008, .004, .004, .006, .000, -.010, -.016, -.030, -.052, -.080, -.106, -.142]; ES = [.135, .13, .13, .13, .13, .125, .115, .095, .068, .050, .045, .038, .030, .018, .006, -.01]
 # --- 뒷머리: 두 겹의 넓은 결과 겉에 얹힌 가는 결
 def bl(p, y0, y1, wd, th, off, layer, sd, wave, tips=0):
     t = np.linspace(0, 1, 13); y_ = y0 + (y1 - y0) * t; q_ = p + np.sin(t * 5.2 + sd * 6.3) * wave * t ** 1.3 - p * (.10 * ss(.5, 1, t) + .30 * ss(.72, 1, t) ** 1.3); a_, b_, s_ = (ev(y_, k, EY) for k in (EA, EB, ES)); g = 1 - ss(.67, .80, y_); C = np.stack([HX0 + (a_ + off * g - .012 * (1 - g)) * np.sin(q_), y_, s_ + (b_ - s_ - off * g + .012 * (1 - g)) * np.cos(q_) - .03 * ss(.75, 1, t) ** 2 * sd], 1); lock(C, wd, th, layer, hairw, 34, root=.06, tip=.60, axis=.16, pw=1.35, bend=.8, tips=tips, at=.72, fan=1.0, sw=.34)
-end = lambda p: -.05 + .19 * abs(p / 1.35) ** 1.5
+end = lambda p: .02 + .12 * abs(p / 1.35) ** 2.2
 q_, y_ = np.meshgrid(np.linspace(-1.5, 1.5, 73), np.linspace(0, 1, 26)); y_ = .80 - y_ * (.80 - (.14 + .10 * abs(np.sin(q_ * 6.3 + 1.1 * np.sin(q_ * 3))) + .06 * np.sin(q_ * 2.3))); a_, b_, s_ = (ev(y_, k, EY) for k in (EA, EB, ES)); g = 1 - ss(.67, .80, y_); G = np.stack([HX0 + (a_ - .021 * g - .020 * (1 - g)) * np.sin(q_), y_, s_ + (b_ - s_ + .021 * g + .020 * (1 - g)) * np.cos(q_)], -1); solid('hair', G, hairw, False, uv=np.stack([np.clip((q_ + 1.5) * .9995, .01, 2.99), 2.30 + (.80 - y_) * .6], -1), out=np.stack([-np.sin(q_), q_ * 0, np.cos(q_)], -1))      # 목 뒤에서 보이는 안쪽을 한 면으로 덮는다
 for p in np.linspace(-1.34, 1.34, 13): bl(p, .80, end(p) + .04 + rng.uniform(-.02, .03), .078, .010, -.012, 1, rng.random(), .05)
-for i, p in enumerate(np.linspace(-1.40, 1.40, 11)): bl(p + rng.uniform(-.03, .03), .938 - .085 * abs(p / 1.42) + rng.uniform(-.01, .01), end(p) + rng.uniform(-.07, .05), rng.uniform(.104, .126), .011, -.003 + (i % 2) * .004, 0, rng.random(), .06, 0)
+for i, p in enumerate(np.linspace(-1.40, 1.40, 11)): bl(p + rng.uniform(-.03, .03), (.80 + 0 * p), end(p) + rng.uniform(-.05, .05), rng.uniform(.094, .116), .008, -.008 + (i % 2) * .003, 0, rng.random(), .06, 0)
 for p in np.linspace(-1.30, 1.30, 3): bl(p + rng.uniform(-.1, .1), .80 + rng.uniform(-.05, .05), end(p) + rng.uniform(-.09, .12), rng.uniform(.022, .036), .008, .004, 0, rng.random(), .16)
-# --- 정수리에서 사방으로 빗어 내린 결: 뒷머리의 뿌리를 덮는다
-def crown(p, y1, wd, off, sd):
-    P = []; back = np.pi - abs(p); sg = np.sign(p)
-    for k, e in zip(np.linspace(0, 1, 13), np.interp(np.linspace(0, 1, 13), [0, .5, 1], [np.pi / 2, .66, .0])):
-        o_ = -.010 + (off + .010) * ss(.12, .42, k); s_, c_ = np.sin(p), np.cos(p); r = np.cos(e) / np.sqrt((s_ / .100) ** 2 + (c_ / (.112 if c_ > 0 else .124)) ** 2); y_ = .845 + .1115 * np.sin(e); P.append((HX0 + (r + o_ * np.cos(e)) * s_, y_ + o_ * np.sin(e), .135 + (r + o_ * np.cos(e)) * c_))
-    b_ = np.array(P[-1])
-    for y_ in np.linspace(.845, y1, 9)[1:]:
-        g = ss(0, .10, .845 - y_); f_ = np.array([HX0 + (b_[0] - HX0) * (1 + .12 * (.845 - y_) / .2), y_, .135 + (b_[2] - .135) * 1.03])
-        if back < 1.75: q_ = back * (1 - .44 * ss(.55, 1, (.845 - y_) / (.845 - y1)) ** 1.6) + .03 * sd * np.sin((.845 - y_) * 7); a_, bb_, s_ = (ev(y_, k, EY) for k in (EA, EB, ES)); t_ = np.array([HX0 + sg * (a_ + off + .007) * np.sin(q_), y_, s_ + (bb_ - s_ - off - .007) * np.cos(q_)]); f_ = f_ * (1 - g) + t_ * g
-        P.append(tuple(f_))
-    lock(P, wd, .0048, 0, hairw, 46, root=.10, tip=.56, axis=.14, pw=1.25, bend=.95, tips=1 if y1 < .5 else 0, at=.66, fan=1.0, sw=.36)
-for s in (1, -1):
-    for i, p in enumerate(np.linspace(1.24, 2.96, 7)): crown(s * p, (.745 if i == 0 else .42 if i == 1 else .22 - .22 * rng.random() - .08 * (i % 2)), .066 + .026 * ss(1.4, 2.2, p), .002 + .009 * ss(1.3, 1.9, p) + .0028 * i, rng.uniform(-1, 1))
-crown(3.1415, .16, .100, .0305, 0.)
+# --- 정수리에서 등까지 덮는 겉면: 이웃한 결이 같은 경계선을 나눠 가져 서로 파고들지 않는다. 허리 아래에서만 다발로 갈라져 안으로 휜다
+def mane(p, y, off):   # p: 뒤통수 가운데에서 잰 방향, y: .9565(정수리)부터 끝까지 내려가는 길, off: 바깥으로 띄운 거리
+    e = np.clip((y - .845) / .1115, 0, 1); e = np.arcsin(e); c_, s_ = -np.cos(p), np.sin(p); r = np.cos(e) / np.sqrt((s_ / .100) ** 2 + (c_ / np.where(c_ > 0, .112, .124)) ** 2); o_ = -.010 + (off + .010) * ss(.0, .5, 1 - np.sin(e)); top = np.stack([HX0 + (r + o_ * np.cos(e)) * s_, .845 + (.1115 + o_) * np.sin(e), .135 + (r + o_ * np.cos(e)) * c_], -1)
+    g = ss(0, .10, .845 - y); a_, b_, z_ = (ev(y, k, EY) for k in (EA, EB, ES)); f0 = np.stack([HX0 + (r + off) * s_ * (1 + .5 * (.845 - y)), y, .135 + (r + off) * c_ * 1.02], -1); f1 = np.stack([HX0 + (a_ + off + .007) * s_, y, z_ + (z_ - b_ + off + .007) * c_], -1)
+    return np.where((y > .845)[..., None], top, f0 * (1 - g[..., None]) + f1 * g[..., None])
+PE = 1.98; pb = np.cumsum(np.r_[0, [.30, .20, .34, .13, .38, .24, .46, .15, .40, .20, .36, .12, .32, .22, .30]]); pb = pb / pb[-1] * 2 * PE - PE; pb[[0, -1]] = -PE, PE
+def seam(k, y): p = pb[k]; f = ss(1.45, PE, abs(p)); return p * (1 - .34 * f * ss(.86, .66, y)) + (1 - f) * .022 * np.sin((.95 - y) * 7 + k * 2.3) * ss(.90, .6, y)   # 맨 앞 경계는 귀 뒤로 물러나며 옆머리를 내보낸다
+for k in range(len(pb) - 1):
+    pm = (pb[k] + pb[k + 1]) / 2; f = ss(1.35, 1.75, abs(pm)); y1 = (.03 + .10 * abs(pm / 1.4) ** 2.4 + [.0, .05, -.03, .03][k % 4]) * (1 - f) + .40 * f
+    a_ = np.linspace(np.pi / 2, 0, 20); y_ = np.r_[.845 + .1115 * np.sin(a_), .845 - (.845 - y1) * np.linspace(0, 1, 41)[1:]]; y_[0] -= 1e-5; n = len(y_); u = np.clip((.845 - y_) / (.845 - y1), 0, 1); L_, R_ = seam(k, y_), seam(k + 1, y_); m_, h_ = (L_ + R_) / 2, (R_ - L_) / 2
+    ts = .56 + .10 * ((k * 7) % 5) / 4; w_ = 1 - ss(ts, 1.0, u) ** 1.25 * .985; m_ = m_ * (1 - .20 * ss(.45, 1, u)) - np.sign(pm + .02) * (.14 + .22 * ((k * 3) % 4) / 3) * ss(.66, 1, u) ** 1.5; up = .0035 * (k % 3) * ss(ts, .9, u)
+    row = [(-1, 0), (-.86, .34), (-.6, .70), (-.3, .93), (0, 1), (.3, .93), (.6, .70), (.86, .34), (1, 0), (.4, -.9), (-.4, -.9), (-1, 0)]; dm = [.0030, .0016, .0024][k % 3] * ss(.02, .5, 1 - y_ / .9565 + .06) * np.minimum(1, w_ * 2.2) * (1 + .8 * ss(ts, .8, u)); of = .0085 - .006 * f
+    G = np.stack([mane(m_ + e * h_ * w_, y_, of + up + dm * b_) for e, b_ in row], 1); uv = np.stack([np.tile([k % 3 + .02 + .96 * (e + 1) / 2 for e, _ in row], (n, 1)), np.repeat(np.linspace(.0, .985, n)[:, None], len(row), 1)], -1)
+    v, nn, f_ = grid(G, True); O2 = v - np.stack([np.full(len(v), HX0), np.where(v[:, 1] > .80, .80 + (v[:, 1] - .80) * .5, v[:, 1]), np.interp(v[:, 1], EY[::-1], ES[::-1])], 1); O2 /= np.linalg.norm(O2, axis=1, keepdims=True); inn = np.tile([b_ < 0 for _, b_ in row], n); sg = np.sign((nn * O2)[~inn].sum()); nn = nn * sg; f_ = f_ if sg > 0 else f_[:, ::-1]; nn = np.where(inn[:, None], nn, nn * .35 + O2 * .85); put('hair', v, nn, uv.reshape(-1, 2), hairw(v), f_)
+    if k % 2 == 0 and f < .5: q_ = np.arange(n - 20, n); P = mane(m_ + h_ * w_ * .5 * (1 if k % 4 else -1), y_, of + up + .004)[q_]; P[:, 0] += np.linspace(0, 1, 20) ** 2 * .022 * (1 if k % 4 else -1); lock(P, .013, .003, 0, hairw, 16, .02, .5, .14, 1., .8, raw=True, t0=.5)
 # --- 바깥으로 흩날리는 가는 가닥
 for s in (1, -1):
     for x1, y1, z1, wd in ((.215, .42, .13, .010), (.235, .30, .07, .009)): lock([(HX0 + s * .100, .83, .13), (HX0 + s * .125, .75, .135), (HX0 + s * (.12 + (x1 - .1) * .35), .66, (.13 + z1) / 2), (HX0 + s * (x1 - .012), y1 + .10, z1), (HX0 + s * x1, y1, z1), (HX0 + s * (x1 - .015), y1 - .07, z1)], wd, .004, 0, hairw, 34, root=.4, tip=.5)
 # --- 틀어 올린 고리 머리 두 개, 붉은 끈. 굵은 머릿결 여러 줄을 고리로 감았다
 for s, (X, Y) in ((-1, (382, 118)), (1, (868, 118))):
     x, y_ = fd(X, Y); c = A(x, y_ + .002, .130); ax_ = A(s * .30, .05, .95); ax_ /= np.linalg.norm(ax_); e1 = np.cross((0, 1, 0), ax_); e1 /= np.linalg.norm(e1); e2 = np.cross(ax_, e1); dn = np.arctan2((A(HX0, .86, .13) - c) @ e2, (A(HX0, .86, .13) - c) @ e1); RR_, RT = .0320, .0150
-    th_ = np.linspace(0, 2 * np.pi, 57); pt_ = lambda q_, w1, k=1.: c + ((RR_ + RT * k * np.cos(w1) * (1 + .12 * np.cos(q_ - dn)))[..., None] * (e1 * np.cos(q_)[..., None] + e2 * np.sin(q_)[..., None])) + (RT * 1.35 * k * np.sin(w1))[..., None] * ax_
+    th_ = np.linspace(0, 2 * np.pi, 57); ci_ = lambda q_: 1 - .42 * ss(1.25, .55, abs((q_ - dn + np.pi) % (2 * np.pi) - np.pi)); pt_ = lambda q_, w1, k=1.: c + ((RR_ + RT * k * ci_(q_) * np.cos(w1) * (1 + .12 * np.cos(q_ - dn)))[..., None] * (e1 * np.cos(q_)[..., None] + e2 * np.sin(q_)[..., None])) + (RT * 1.35 * k * ci_(q_) * np.sin(w1))[..., None] * ax_
     q2, w2 = np.meshgrid(th_, np.linspace(0, 2 * np.pi, 25), indexing='ij'); lob = 1 + .055 * abs(np.sin(w2 * 3.5 + q2 * 1.0)) ** .6; G = pt_(q2, w2, .93 * lob); solid('hair', G, headw, True, False, uv=np.stack([.02 + .96 * ((w2 / (2 * np.pi) + q2 * .045) % 1.0) * 0 + .02 + .30 * (1 + np.sin(w2 + .3 * q2)), 6 + .98 * abs(q2 / np.pi - 1)], -1))
-    for k in range(11): q0 = dn + .25 + (k % 3) * .35; q_ = q0 + np.linspace(0, 4.6 - (k % 3) * .5, 17); w1 = k / 11 * 2 * np.pi + np.linspace(0, 2.6, 17); lock(pt_(q_, w1, .97), .0215, .0042, n=26, root=.25, tip=.6, axis=None)
+    for k in range(11): q0 = dn - .10 + (k % 3) * .12; q_ = q0 + np.linspace(0, 6.35 - (k % 3) * .12, 17); w1 = k / 11 * 2 * np.pi + np.linspace(0, 2.6, 17); lock(pt_(q_, w1, .97), .0215, .0042, n=32, root=.8, tip=.9, axis=None)
     dd = e1 * np.cos(dn) + e2 * np.sin(dn); tg = np.cross(ax_, dd); k_ = np.linspace(0, 2 * np.pi, 49)      # 고리 밑동을 감싸 묶은 얇은 띠
-    for h_, r_ in ((.0165, 1.0), (.0235, .985), (.0300, .95)): solid('red', tube(c + dd * h_ + tg * (.0485 * r_ * np.cos(k_))[:, None] + ax_ * (.0305 * r_ * np.sin(k_))[:, None], .0032, 8, up=dd), headw)
+    bd = [(-.0052, .0), (-.0046, .0016), (0, .0026), (.0046, .0016), (.0052, 0), (.0046, -.004), (-.0046, -.004), (-.0052, 0)]; bk_ = ss(-.6, .30, -np.sin(k_)); solid('red', np.stack([c + dd * (.0215 + h_ * (1 - .8 * bk_))[:, None] + tg * ((.0540 + r_) * (1 - .10 * bk_) * np.cos(k_))[:, None] + ax_ * ((.0385 + r_) * (1 - .10 * bk_) * np.sin(k_))[:, None] for h_, r_ in bd], 1), headw)
 # --- 붉은 잎 비녀 세 장과 금 술
 z0 = .165
 for L, w_ in (([(300, 175), (262, 135), (215, 95), (186, 48)], .021), ([(312, 205), (260, 232), (195, 232), (134, 193)], .021), ([(368, 235), (330, 268), (280, 292), (222, 300)], .019)):
