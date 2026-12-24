@@ -52,7 +52,7 @@ def mane(p, y, off):   # p: 뒤통수 가운데에서 잰 방향, y: .9565(정�
     g = ss(0, .10, .845 - y); a_, b_, z_ = (ev(y, k, EY) for k in (EA, EB, ES)); f0 = np.stack([HX0 + (r + off) * s_ * (1 + .5 * (.845 - y)), y, .135 + (r + off) * c_ * 1.02], -1); f1 = np.stack([HX0 + (a_ + off + .007) * s_, y, z_ + (z_ - b_ + off + .007) * c_], -1)
     return np.where((y > .845)[..., None], top, f0 * (1 - g[..., None]) + f1 * g[..., None])
 PE = 1.98; pb = np.cumsum(np.r_[0, [.34, .16, .50, .18, .44, .15, .60, .20, .40, .15, .54, .17, .34]]); pb = pb / pb[-1] * 2 * PE - PE; pb[[0, -1]] = -PE, PE
-def seam(k, y): p = pb[k]; f = ss(1.45, PE, abs(p)); return p * (1 - .34 * f * ss(.86, .66, y)) + (1 - f) * .022 * np.sin((.95 - y) * 7 + k * 2.3) * ss(.90, .6, y)   # 맨 앞 경계는 귀 뒤로 물러나며 옆머리를 내보낸다
+def seam(k, y): p = pb[k]; f = ss(1.45, PE, abs(p)); return p * (1 - .11 * f * ss(.86, .66, y)) + (1 - f) * .022 * np.sin((.95 - y) * 7 + k * 2.3) * ss(.90, .6, y)   # 맨 앞 경계는 귀 뒤로 물러나며 옆머리를 내보낸다
 for k in range(len(pb) - 1):
     pm = (pb[k] + pb[k + 1]) / 2; f = ss(1.35, 1.75, abs(pm)); y1 = (.03 + .10 * abs(pm / 1.4) ** 2.4 + [.02, .06, .02, .0][k % 4]) * (1 - f) + .40 * f
     a_ = np.linspace(np.pi / 2, 0, 20); y_ = np.r_[.845 + .1115 * np.sin(a_), .845 - (.845 - y1) * np.linspace(0, 1, 41)[1:]]; y_[0] -= 1e-5; n = len(y_); u = np.clip((.845 - y_) / (.845 - y1), 0, 1); L_, R_ = seam(k, y_), seam(k + 1, y_); m_, h_ = (L_ + R_) / 2, (R_ - L_) / 2
@@ -61,9 +61,6 @@ for k in range(len(pb) - 1):
     G = np.stack([mane(m_ + e * h_ * w_, y_, up + dm * b_) for e, b_ in row], 1); uv = np.stack([np.tile([k % 3 + .02 + .96 * (e + 1) / 2 for e, _ in row], (n, 1)), np.repeat(np.linspace(.0, .985, n)[:, None], len(row), 1)], -1)
     v, nn, f_ = grid(G, True); O2 = v - np.stack([np.full(len(v), HX0), np.where(v[:, 1] > .80, .80 + (v[:, 1] - .80) * .5, v[:, 1]), np.interp(v[:, 1], EY[::-1], ES[::-1])], 1); O2 /= np.linalg.norm(O2, axis=1, keepdims=True); inn = np.tile([b_ < 0 for _, b_ in row], n); sg = np.sign((nn * O2)[~inn].sum()); nn = nn * sg; f_ = f_ if sg > 0 else f_[:, ::-1]; nn = np.where(inn[:, None], nn, nn * .35 + O2 * .85); put('hair', v, nn, uv.reshape(-1, 2), hairw(v), f_)
     if k % 4 == 2 and f < .5: q_ = np.arange(n - 20, n); P = mane(m_ + h_ * w_ * .5 * (1 if k % 4 else -1), y_, up + .004)[q_]; P[:, 0] += np.linspace(0, 1, 20) ** 2 * .022 * (1 if k % 4 else -1); lock(P, .017, .003, 0, hairw, 16, .02, .6, .14, 1., .8, raw=True, t0=.5)
-# --- 바깥으로 흩날리는 가는 가닥
-for s in (1, -1):
-    for x1, y1, z1, wd in ((.215, .42, .13, .010), (.235, .30, .07, .009)): lock([(HX0 + s * .080, .84, .085), (HX0 + s * .100, .74, .09), (HX0 + s * .112, .65, .09), (HX0 + s * (x1 - .012), y1 + .10, z1), (HX0 + s * x1, y1, z1), (HX0 + s * (x1 - .015), y1 - .07, z1)], wd, .004, 0, hairw, 34, root=.03, tip=.5)
 # --- 틀어 올린 고리 머리 두 개, 붉은 끈. 굵은 머릿결 여러 줄을 고리로 감았다
 for s, (X, Y) in ((-1, (382, 118)), (1, (868, 118))):
     x, y_ = fd(X, Y); c = A(x, y_ + .002, .130); ax_ = A(s * .30, .05, .95); ax_ /= np.linalg.norm(ax_); e1 = np.cross((0, 1, 0), ax_); e1 /= np.linalg.norm(e1); e2 = np.cross(ax_, e1); dn = np.arctan2((A(HX0, .86, .13) - c) @ e2, (A(HX0, .86, .13) - c) @ e1); RR_, RT = .0320, .0150
