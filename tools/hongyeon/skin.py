@@ -57,26 +57,26 @@ def lay(m, c): global T; m = np.clip(m, 0, 1)[..., None]; T = T * (1 - m) + (np.
 def stroke(P, w0, w1, c, k=1., soft=.45):  # 양 끝이 가늘어지는 획
     P = curve(P, 40); x0, y0 = P.min(0) - 5; x1, y1 = P.max(0) + 5; box = (ux > x0) & (ux < x1) & (EY > y0) & (EY < y1); q = np.stack([ux[box], EY[box]], 1); d = np.linalg.norm(q[:, None] - P[None], axis=2); j = d.argmin(1); m = np.zeros(ux.shape); w = np.interp(j / 39, [0, 1], [w0, w1]); m[box] = (1 - ss(w - soft, w + soft, d[np.arange(len(j)), j])) * k; lay(m, c)
 lay(.85 * np.exp(-((ux - 566) / 19) ** 2 - ((EY - 334) / 11) ** 2) + .50 * np.exp(-((ux - 540) / 30) ** 2 - ((EY - 320) / 7) ** 2), (188, 56, 58))      # 눈꼬리의 붉은 화장
-lay(.50 * ss(515, 548, ux) * (1 - ss(566, 582, ux)) * np.exp(-((EY - lo_ - 3.2) / 3.4) ** 2), (196, 66, 66))      # 아래 눈꺼풀 바깥의 화장
+lay(.80 * ss(518, 550, ux) * (1 - ss(566, 582, ux)) * np.exp(-((EY - lo_ - 3.2) / 3.4) ** 2), (196, 66, 66))      # 아래 눈꺼풀 바깥의 화장
 op = inx * ss(-.4, .4, EY - up_) * ss(-.4, .4, lo_ - EY); lay(op, (250, 246, 247)); lay(op * .62 * np.exp(-np.maximum(EY - up_, 0) / 3.4), (150, 118, 138)); lay(op * (1 - ss(498, 502.5, ux)) * .8, (222, 140, 136)); lay(op * ss(560, 569, ux) * .35, (205, 130, 130))
 IX, IY = 533.4, 334.2; dx_, dy_ = (ux - IX) / 18.6, (EY - IY) / 18.8; ir = np.hypot(dx_, dy_); th_ = np.arctan2(dy_, dx_); sg_ = np.where(TA > 0, 1., -1.); im = op * (1 - ss(.96, 1.03, ir)); gy_ = np.clip(dy_ * .5 + .5, 0, 1)[..., None]
 lay(im, A(92, 4, 16) * (1 - gy_) + A(214, 32, 34) * gy_); lay(im * np.exp(-((ir - .66) / .20) ** 2) * ss(-.05, .75, dy_) * .62, (255, 132, 100)); lay(im * ss(.40, .55, ir) * (.5 + .5 * np.sin(th_ * 26 + 3 * np.sin(th_ * 5))) * .16, (255, 176, 140)); lay(im * ss(.80, .97, ir) * .88, (74, 6, 18)); lay(im * (1 - ss(.30, .40, ir)), (44, 4, 14)); lay(im * .60 * np.exp(-np.maximum(EY - up_, 0) / 4.2), (52, 4, 16))
-hl = lambda x, y, a, b: op * (1 - ss(.75, 1.15, np.hypot((ux - IX - x * sg_) / a, (EY - IY - y) / b))); lay(hl(-3.6, -5.4, 2.9, 2.7), (255, 255, 255)); lay(hl(5.4, 6.0, 1.9, 1.7) * .85, (255, 226, 214))
-INK = (40, 14, 20); tl = np.interp(ux, [494, 500, 512, 530, 550, 566, 574], [.5, 2.2, 5.0, 7.0, 7.8, 7.0, 3.8]); lid_ = ss(493.5, 497, ux) * (1 - ss(570, 573, ux)) * ss(-.45, .45, EY - (up_ - tl)) * (1 - ss(.2, 1.1, EY - up_ - .3)); lay(lid_, INK)
+hl = lambda x, y, a, b: op * (1 - ss(.75, 1.15, np.hypot((ux - IX - x * sg_) / a, (EY - IY - y) / b))); lay(hl(-3.6, -3.9, 2.8, 2.5), (255, 255, 255)); lay(hl(5.4, 6.0, 1.9, 1.7) * .85, (255, 226, 214))
+INK = (40, 14, 20); tl = np.interp(ux, [494, 500, 512, 530, 550, 566, 574], [.4, 1.3, 3.0, 6.4, 7.8, 7.0, 3.8]); lid_ = ss(493.5, 497, ux) * (1 - ss(570, 573, ux)) * ss(-.45, .45, EY - (up_ - tl)) * (1 - ss(.2, 1.1, EY - up_ - .3)); lay(lid_, INK)
 stroke([(556, 326), (569, 328), (581, 326.5), (593, 321)], 5.0, .2, INK); stroke([(495.8, 346.5), (493.2, 348.6)], .8, .2, (120, 40, 44))      # 눈꼬리와 눈구석
-for x, l, a in [(538, 6.5, .35), (546, 8.0, .5), (553, 9.0, .65), (560, 9.6, .8), (566, 9.6, .95)]: y = np.interp(x, EU[:, 0], EU[:, 1]) - 5.0; stroke([(x, y), (x + l * a * .5, y - l * .55), (x + l * a * 1.25, y - l * .95)], 1.15, .12, INK)
+for x, l, a in [(539, 5.5, .4), (547, 7.5, .55), (554, 9.2, .7), (560, 10.8, .85), (565.5, 12, 1.), (570.5, 12.5, 1.15)]: y = np.interp(x, EU[:, 0], EU[:, 1]) - 5.0; stroke([(x, y), (x + l * a * .5, y - l * .55), (x + l * a * 1.25, y - l * .95)], 1.15, .12, INK)
 lay(ss(512, 545, ux) * (1 - ss(568, 571, ux)) * np.exp(-((EY - lo_ - .5) / 1.1) ** 2) * 1., (84, 18, 26)); lay(ss(500, 512, ux) * (1 - ss(530, 548, ux)) * np.exp(-((EY - lo_ - .5) / .6) ** 2) * .55, (160, 78, 78))
 for x in (536, 542.5, 549, 555, 561): y = np.interp(x, EL_[:, 0], EL_[:, 1]) + .6; stroke([(x, y), (x + 1.2, y + 2.4), (x + 3, y + 5)], 1.0, .1, (70, 20, 28), .95)
 cy_ = np.interp(ux, [500, 510, 525, 540, 555, 568, 578], [324, 315.5, 309, 306.6, 307.5, 311, 315.5]); cy_ = cv2.GaussianBlur(cy_.astype('f4'), (0, 0), 6); lay(ss(501, 516, ux) * (1 - ss(562, 577, ux)) * np.exp(-((EY - cy_) / 1.1) ** 2) * .8, (156, 74, 72))      # 쌍꺼풀
 # 얼굴 굴곡의 옅은 그늘: 콧방울 옆, 볼 아래, 관자놀이
-fs_ = ss(.700, .712, TY) * (abs(TA) < 1.3); lay(fs_ * (.06 * np.exp(-((dxp - 104) / 26) ** 2 - ((FY_ - 440) / 34) ** 2) + .12 * np.exp(-((dxp - 118) / 20) ** 2 - ((FY_ - 300) / 34) ** 2) + .15 * np.exp(-((dxp - 13) / 7) ** 2 - ((FY_ - 352) / 20) ** 2)), (206, 150, 142))
+fs_ = ss(.700, .712, TY) * (abs(TA) < 1.3); lay(fs_ * (.12 * np.exp(-((dxp - 118) / 20) ** 2 - ((FY_ - 300) / 34) ** 2) + .15 * np.exp(-((dxp - 13) / 7) ** 2 - ((FY_ - 352) / 20) ** 2)), (206, 150, 142))
 def paste(cx_, cy_, rx, ry, soft):  # 원화에서 살색과의 차이만 옮겨 둘레에 테두리가 남지 않게 한다
     global T
     d_ = np.hypot((FX - cx_) / rx, (FY_ - cy_) / ry); ref = np.median(raw[(d_ > .9) & (d_ < 1)], 0); k = (1 - ss(1 - soft, 1, d_))[..., None]; e = raw - ref; e = np.where(abs(e).max(-1, keepdims=True) < 5, 0, e); T = T + e * k
 paste(X0, 458, 47, 25, .25); paste(X0, 400, 27, 32, .5)
 lm_ = (np.maximum(ss(34, 62, T[..., 2] - T[..., 1]), ss(16, 48, base[..., 1] - T[..., 1]) * (abs(FY_ - 453) < 5)) * (np.hypot((FX - X0) / 46, (FY_ - 456) / 22) < 1))[..., None]; T = base * (1 - lm_) + T * A(1.02, .92, .84) * lm_ + (T - base) * (1 - lm_) * .35 * (np.hypot((FX - X0) / 46, (FY_ - 456) / 22) < 1)[..., None] + (T - base) * (1 - lm_) * ~(np.hypot((FX - X0) / 46, (FY_ - 456) / 22) < 1)[..., None]      # 입술: 깊은 진홍, 또렷한 가장자리
 nx_ = X0 - FX; lay(ss(0, 1.6, nx_) * (1 - ss(-1.5, 1.5, nx_ - np.interp(FY_, [340, 366, 404, 413], [1, 4, 14, 8]))) * ss(344, 372, FY_) * (1 - ss(409, 414, FY_)) * .30, (204, 166, 154))      # 콧대 한쪽의 그림자 면
-cb_ = np.interp(FY_, [300, 345, 385, 430, 475, 520], [128, 124, 112, 96, 74, 52]).astype('f4'); lay(fs_ * ss(-6, 16, dxp - cb_) * (1 - ss(.95, 1.25, abs(TA))) * .13, (204, 146, 140))      # 볼 옆의 그림자 면
+cb_ = np.interp(FY_, [300, 345, 385, 430, 475, 520], [128, 124, 112, 96, 74, 52]).astype('f4'); lay(fs_ * ss(-6, 16, dxp - cb_) * (1 - ss(.95, 1.25, abs(TA))) * .08, (214, 158, 152))      # 볼 옆의 그림자 면
 ch = (TY < .585) & (abs(TA) < 1.02) & nd.binary_erosion(~nd.binary_dilation(hr, iterations=4) & (g_ > 140), iterations=3); k = cv2.GaussianBlur(ch.astype('f4'), (0, 0), 5)[..., None]; CH_ = np.median(raw[ch], 0); T = T * (1 - k) + np.minimum(SKC + (raw - CH_) * .8, 255) * k; T = T * (1 - ss(.0, .012, d_)[..., None] * A(.055, .038, .008))   # 얼굴, 목, 가슴을 한 살색으로 맞춘 쇄골과 가슴의 음영
 # 눈썹은 앞머리에 끊겨 있어 원화의 자리와 굵기대로 잇는다: 안쪽이 굵고 거의 평평하게 바깥으로 가늘어진다
 bx, bt, bb = [25, 33, 45, 62, 80, 98, 118], [306, 300, 296, 291, 287, 285, 286.5], [306.4, 306.8, 304.2, 299, 293.8, 289.8, 288]; tp, bt_ = (cv2.GaussianBlur(np.interp(dxp, bx, v).astype('f4'), (0, 0), 6) for v in (bt, bb))
@@ -93,7 +93,7 @@ def faceuv(V):
 hw = lambda V: (lambda w: (w.__setitem__((slice(None), B('head')), 1), w)[1])(Z(V)); hn_ = hnorm(HV, hF)
 egg = (HV - A(HX0, .800, .135)) / A(.080, .125, .105) ** 2; egg /= np.linalg.norm(egg, axis=1, keepdims=True); k = (EGG * ss(-.2, .15, hn_[:, 2]))[:, None]; hn_ = hn_ * (1 - k) + egg * k; hn_ /= np.linalg.norm(hn_, axis=1, keepdims=True); put('skin', HV, hn_, faceuv(HV), hw(HV), hF)
 for (V, F_), l in zip(EYES, (eyeL, eyeR)):
-    put('skin', V, np.tile((lambda n: n / np.linalg.norm(n))(hn_[l].mean(0) * A(.35, .6, 1.4)), (len(V), 1)), faceuv(V), hw(V), F_)
+    r_e = np.repeat([1, .97, .9, .7, .4, .15, 0, 0], len(l))[:, None]; n_ = hn_[l].mean(0) * A(.35, .6, 1.4); n_ = np.tile(hn_[l], (8, 1)) * r_e + n_ / np.linalg.norm(n_) * (1 - r_e); put('skin', V, n_ / np.linalg.norm(n_, axis=1, keepdims=True), faceuv(V) + A(2, 0), hw(V), F_)      # 테두리의 법선은 눈꺼풀과 이어 감을 때 이음매가 비치지 않게
 # 손: hand.py로 조각한 두 손을 손목에 붙인다. 오래 걸려서 같은 코드면 지난 결과를 쓴다
 import os, hashlib, pickle; from concurrent.futures import ProcessPoolExecutor
 hsrc = open(__file__.replace('build.py', 'hand.py')).read(); HNS = dict(globals()); exec(hsrc, HNS)
