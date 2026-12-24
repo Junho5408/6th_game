@@ -23,10 +23,17 @@ CL[:62] = A(226, 232, 238) * (1 - .10 * abs(cyy[:62, :, None] / 31 - 1) ** 3); C
 ry_, rx_ = np.mgrid[0:320, 0:1984].astype('f4'); RD0 = np.median(FR[540:640, 740:800].reshape(-1, 3), 0); print('다홍', RD0); wst = ss(90, 290, ry_); RDC = RD0 * (1 + (.13 * np.sin(rx_ / 31 + .7 * np.sin(rx_ / 97)) + .07 * np.sin(rx_ / 13.7)) * wst + .05 * np.sin(rx_ / 60 + ry_ / 40) - .10 * ss(230, 319, ry_))[..., None]; FT_[HT:HT + 320] = RDC
 # 소매 옷감: 가로 = 어깨선에서 아래로, 세로 = 어깨에서 소매 끝으로. 끝을 따라 모란 덩굴과 검은 띠를 두른다
 sy_, sx_ = np.mgrid[0:640, 0:WD].astype('f4'); su, sw = sy_ / 640, sx_ / 1000; fd_ = (.10 * np.sin(sx_ / 58 + 1.4 * su * 3 + .8 * np.sin(sx_ / 170)) + .05 * np.sin(sx_ / 23 - su * 4)) * ss(.05, .35, su) * ss(.02, .12, sw)
+# 덩굴은 747픽셀마다 되풀이한다. 셋째 꽃(905)이 다음 마디의 첫 꽃(158) 위에 그대로 포개져 이음매가 꽃 뒤에 숨는다
+def vine():
+    N, X0 = 5, 300; q_ = PE[40:492]; L_ = np.zeros((452, 747 * N + 1024, 3), 'f4'); yy, xx = np.mgrid[0:452, 0:1024].astype('f4')
+    m = np.where(xx < 905, 1, 1 - ss(.94, 1., np.hypot((xx - 912) / 120, (yy - 325) / 106)))[..., None]
+    for k in range(N)[::-1]: o = L_[:, 747 * k:747 * k + 1024]; o[:] = o * (1 - m) + q_ * m     # 앞 마디가 뒤 마디를 덮는다
+    return cv2.resize(L_[:, X0:X0 + round(WD * 1024 / 700 * .928)], (WD, round(452 * 700 / 1024 * .86)), interpolation=cv2.INTER_AREA)
+VINE = vine()
 def sleevecloth(c0):
-    T_ = (c0 * (1 - ss(0, .4, su))[..., None] + RD0 * ss(0, .4, su)[..., None]) * (1 + fd_ - .10 * ss(.45, .8, su))[..., None]; st = PE[40:492]; W_ = 700; H_ = round(452 * W_ / 1024 * .86); st = cv2.resize(st[:, 60:1010], (W_, H_), interpolation=cv2.INTER_AREA); st = np.concatenate([st, st, st], 1)[:, 120:1120]; y1 = round(.868 * 640); a_ = np.clip(st.max(-1) / 60, 0, 1)[..., None]; dk = cv2.GaussianBlur(a_[..., 0], (0, 0), 9)[..., None]; R_ = T_[y1 - H_:y1, :1000]; R_[:] = R_ * (1 - .45 * dk); R_[:] = R_ * (1 - a_) + st * a_
+    T_ = (c0 * (1 - ss(0, .4, su))[..., None] + RD0 * ss(0, .4, su)[..., None]) * (1 + fd_ - .10 * ss(.45, .8, su))[..., None]; H_ = round(452 * 700 / 1024 * .86); st = VINE; y1 = round(.868 * 640); a_ = np.clip(st.max(-1) / 60, 0, 1)[..., None]; dk = cv2.GaussianBlur(a_[..., 0], (0, 0), 9)[..., None]; R_ = T_[y1 - H_:y1]; R_[:] = R_ * (1 - .45 * dk); R_[:] = R_ * (1 - a_) + st * a_
     bnd = (ss(.868, .872, su) * (1 - ss(.978, .982, su)))[..., None]; T_ = T_ * (1 - bnd) + A(32, 29, 31) * bnd
-    for i in range(9):
+    for i in range(18):
         M = cv2.getRotationMatrix2D((345, 383), 40 * i, 30 / 56); M[:, 2] += A(55 + i * 112 - 345, .925 * 640 - 383); w_ = cv2.warpAffine(PE, M, (WD, 640), flags=cv2.INTER_AREA); m = 1 - ss(.85, 1, np.hypot(sx_ - 55 - i * 112, sy_ - .925 * 640) / 31); a_ = (np.clip(w_.max(-1) / 60, 0, 1) * m)[..., None]; T_ = T_ * (1 - a_) + w_ * a_
         x_ = 111 + i * 112; vine = np.exp(-((sy_ - .925 * 640 - 11 * np.sin((sx_ - x_) / 9)) / 1.5) ** 2) * (abs(sx_ - x_) < 24); T_ = T_ * (1 - vine[..., None]) + A(84, 150, 200) * vine[..., None]
     for y_, h_ in ((.868, 3.2), (.980, 3.2)): g_ = (1 - ss(h_ - 1, h_, abs(sy_ - y_ * 640)))[..., None]; T_ = T_ * (1 - g_) + GLD * g_
@@ -105,7 +112,7 @@ def sleeve(s):
         if side > 0: U = art if s < 0 else np.stack([2 * p0[2] - art[..., 0], art[..., 1]], -1)
         else: U = coons(curve(Bp(bt_), Cu), curve(Bp(bb_), Cu), curve(Bp(ba_), Rw), curve(Bp(bc_), Rw)); U = U if s > 0 else np.stack([2 * p1[2] - U[..., 0], U[..., 1]], -1)
         ds = np.linalg.norm(np.diff(G, axis=0), axis=2); arc = np.r_[np.zeros((1, G.shape[1])), np.cumsum(ds, 0)]     # 무늬가 늘어나지 않게 천의 실제 길이대로 입힌다
-        U = np.stack([4 + np.clip(arc / .5, 0, .99) * 1000, HT + 322 + u * 636], -1); G, U = G[pick], U[pick]
+        U = np.stack([4 + np.clip(arc / .5, 0, 1.97) * 1000, HT + 322 + u * 636], -1); assert arc.max() < .985, arc.max(); print('소매 길이', name, arc.max().round(3)); G, U = G[pick], U[pick]
         solid(name, G, wf, False, uv=U / A(WD, HU), out=A(0, 0, side)); tubes('gold', G[:, -1], .0022, wf)
     # 손목을 감싸는 검은 속소매와 금테
     sh, el, wr = ARM[S]; d_ = (wr - el) / np.linalg.norm(wr - el); path = np.array([wr + d_ * k for k in np.linspace(-.066, -.006, 8)]); solid('black', tube(path, np.linspace(.031, .0275, 8), 20), lambda P: armw(P, S, False)); solid('gold', tube(np.array([wr + d_ * k for k in (-.012, -.010, -.005, -.003)]), np.array([.0272, .0292, .0292, .0272]), 20), lambda P: armw(P, S, False))
