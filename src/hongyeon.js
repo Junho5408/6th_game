@@ -99,7 +99,7 @@ export class Hongyeon extends Hero {
     this.dyn.push(...B.meshes); this.pipe(scene, J);
   }
   pipe(scene, J) { // 장죽: 먹칠한 대, 금 물부리와 대통, 대통 속의 불씨
-    const { M } = this, R = this.sword = new THREE.Group(), P = new THREE.Group(), z = g => g.rotateX(PI / 2); R.position.set(.020, -.055, .012); J.wrR.add(R); R.add(P); P.position.z = .13; /* 대의 뒤쪽을 쥐어 물부리가 몸을 찌르지 않게 */
+    const { M } = this, R = this.sword = new THREE.Group(), P = new THREE.Group(), z = g => g.rotateX(PI / 2); R.position.set(.020, -.055, .012); J.wrR.add(R); R.add(P); this.stem = P; P.position.z = .13; /* 대의 뒤쪽을 쥐어 물부리가 몸을 찌르지 않게 */
     mesh(z(lathe([[.0068, -.34], [.0074, .0], [.0070, .60]], 1, 14)), M.lac, P); mesh(z(lathe([[.0022, -.46], [.0048, -.455], [.0052, -.40], [.0086, -.37], [.0090, -.33], [.0068, -.325]], 1, 16)), M.gold, P); mesh(z(lathe([[.0070, .58], [.0100, .585], [.0100, .615], [.0080, .66], [.0086, .71], [.0066, .725]], 1, 16)), M.gold, P); for (const y of [-.10, .14, .36]) mesh(z(lathe([[.0068, y], [.0090, y + .003], [.0090, y + .012], [.0068, y + .015]], 1, 14)), M.gold, P);
     const bowl = this.bowl = new THREE.Group(); bowl.position.set(0, .004, .712); P.add(bowl); mesh(lathe([[.004, -.008], [.012, .0], [.0185, .018], [.0195, .034], [.0165, .035], [.0145, .025], [.001, .022]], 1, 22), M.gold, bowl); this.coal = mesh(new THREE.SphereGeometry(.0138, 12, 8).scale(1, .45, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .75, .16) }), bowl, [0, .026, 0], false);
     const smoke = ph => patch(new THREE.MeshBasicMaterial({ color: 0xe6dfe6, transparent: true, depthWrite: false, side: DS }), { fColor: `{float e=abs(cos(vU.x*6.2832)),v=vU.y,n=vn(vec2(vU.x*9.+${f3(ph)},v*7.-uTime*.9));float h=vn(vec2(vU.x*5.+${f3(ph)}*2.,v*15.-uTime*1.5));diffuseColor.a=smk*.42*pow(1.-e*e,1.4)*smoothstep(0.,.05,v)*pow(1.-v,1.6)*(.3+.9*n)*smoothstep(.10+v*.45,.45+v*.45,h);}`, fPars: 'uniform float smk;', uniforms: { smk: this.smk ||= { value: 1 } } });
@@ -115,22 +115,30 @@ export class Hongyeon extends Hero {
     { const h = this.bodyR.hairCaps ||= [this.caps.torso, ...[0, 1].map(() => ({ a: V(), b: V(), r: .052 }))]; ['R', 'L'].forEach((q, i) => { const c = h[i + 1]; J['el' + q].getWorldPosition(c.b); J['sh' + q].getWorldPosition(c.a).lerp(c.b, .4); }); } // 머리카락은 위팔을 뚫지 않고 비켜 흐른다
     const A = this.bodyR.armAxis ||= { L: V(), R: V() }, e = this.elP ||= V(); for (const q of ['L', 'R']) { J['wr' + q].getWorldPosition(A[q]).sub(J['el' + q].getWorldPosition(e)).normalize(); }
     this.smk.value = damp(this.smk.value, s.clip ? 0 : 1 - .6 * smooth(1, 5, s.speed), s.clip ? 16 : 3, dt);
-    super.update(dt, s); this.cloth(dt, s); this.part(dt);
+    super.update(dt, s); this.cloth(dt, s); this.part(dt); this.slip(dt, s);
   }
   part(dt) { // 옆머리를 위팔 밖으로 비키게 할 양
-    const J = this.J, U = this.hemU, sk = this.bodyR.skeleton, m = U.fm.value, q = this.pq ||= { a: V(), b: V(), p: V(), h: V(), w: V(), A: new THREE.Matrix4(), B: new THREE.Matrix4(), i: ['head', 'upper'].map(n => sk.bones.indexOf(J[n])) };
+    const J = this.J, U = this.hemU, sk = this.bodyR.skeleton, m = U.fm.value, q = this.pq ||= { a: V(), b: V(), p: V(), h: V(), w: V(), A: new THREE.Matrix4(), B: new THREE.Matrix4(), i: ['head', 'upper'].map(n => sk.bones.indexOf(J[n])), r: Array.from({ length: SN }, () => V()), L: Array.from({ length: SN * 2 }, () => V()) };
     J.head.updateWorldMatrix(true, false); q.A.multiplyMatrices(J.head.matrixWorld, sk.boneInverses[q.i[0]]); q.B.multiplyMatrices(J.upper.matrixWorld, sk.boneInverses[q.i[1]]); m.setFromMatrixColumn(J.upper.matrixWorld, 0).normalize(); U.fz.value.setFromMatrixColumn(J.upper.matrixWorld, 2).normalize();
     ['R', 'L'].forEach((k, c) => {
       const sg = c ? 1 : -1, s = [], R = .12, ax = c ? 'y' : 'x'; J['sh' + k].getWorldPosition(q.a); J['el' + k].getWorldPosition(q.b).sub(q.a); const L2 = q.b.lengthSq(); U.fbk.value[ax] = damp(U.fbk.value[ax], .10 * smooth(.62, .95, q.b.dot(U.fz.value) / Math.sqrt(L2)), 14, dt); // 팔을 앞으로 뻗으면 뒷가닥은 어깨 뒤로 넘어간다
       for (let i = 0; i < SN; i++) {
         const y = SY[0] + (SY[1] - SY[0]) * i / (SN - 1); let j = 0; while (j < SG.length - 2 && y < SG[j + 1][0]) j++; const A = SG[j], B = SG[j + 1], t = (A[0] - y) / (A[0] - B[0]), x = A[1] + (B[1] - A[1]) * t, a = smooth(1.383, 1.512, y);
-        q.p.set(.0046 + sg * (x + .028), y, A[2] + (B[2] - A[2]) * t); q.h.copy(q.p).applyMatrix4(q.A); q.p.applyMatrix4(q.B).lerp(q.h, a); let v = 0, o = 0;
+        q.p.set(.0046 + sg * (x + .028), y, A[2] + (B[2] - A[2]) * t); q.h.copy(q.p).applyMatrix4(q.A); q.p.applyMatrix4(q.B).lerp(q.h, a); q.r[i].copy(q.p); let v = 0, o = 0;
         for (let n = 0; n < 4; n++) { q.w.copy(q.p).addScaledVector(m, -sg * v).sub(q.a); const u = clamp(q.w.dot(q.b) / L2, 0, 1); o = smooth(.02, .30, u); q.w.addScaledVector(q.b, -u); const d = -sg * q.w.dot(m), e = q.w.lengthSq() - d * d; if (e < R * R) v = max(0, v + Math.sqrt(R * R - e) - d); }
         s.push(min(v, x - .02) * o); // 어깨 관절 가까이는 옷이 이미 피해 놓았다
       }
       const e = s.map((_, i) => max(...s.map((v, j) => i >= j ? v : v * smooth(-.5, max(j, 4), i)))); // 귀 밑에서 끝까지 한 번에 완만하게 휜다
-      for (let i = 0; i < SN; i++) { const f = U.fs.value; f[c * SN + i] = damp(f[c * SN + i], e[i], 18, dt); }
+      for (let i = 0; i < SN; i++) { const f = U.fs.value; f[c * SN + i] = damp(f[c * SN + i], e[i], 18, dt); q.L[c * SN + i].copy(q.r[i]).addScaledVector(m, -sg * f[c * SN + i]); }
     });
+  }
+  slip(dt, s) { // 물부리가 옆머리나 목에 닿을 때면 쥔 손을 물부리 쪽으로 미끄러뜨려 장죽을 그만큼 내보낸다
+    const P = this.stem, { L, a, b, w, h } = this.pq, m = this.ik.c?.m[0] || 0; let k = 0;
+    if (s.clip && m < .5) { // 입에 물 때는 그대로
+      const R = this.sword; R.updateWorldMatrix(true, false); this.J.neck.getWorldPosition(h); const near = (A, B, r) => { b.subVectors(B, A); w.subVectors(a, A); return w.addScaledVector(b, -clamp(w.dot(b) / b.lengthSq())).lengthSq() < r * r; }, hd = this.hdP ||= V(); this.J.head.localToWorld(hd.set(0, .10, .02));
+      for (let z = -.33; z < -.17 && k < .18; z += .01) { a.set(0, 0, z).applyMatrix4(R.matrixWorld); let hit = near(h, hd, .125); for (let c = 0; c < 2 && !hit; c++) for (let i = 0; i < SN - 1 && !hit; i++) hit = near(L[c * SN + i], L[c * SN + i + 1], .085); if (hit) k = z + .33 + .025; }
+    }
+    P.position.z = damp(P.position.z, .13 + min(k, .18) * (1 - m), k ? 20 : 7, dt);
   }
   weave() { // 천 두 장과, 옷을 얹을 곡면
     const S = ([R, C, b], w, o) => new Sheet(Float32Array.from(new Int16Array(Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer), v => v / 16000), R, C, w, o); this.garm = new Garment(S(INNER, true, { fold: .25 }), S(OUTER, false, { shape: 130, damp: 6, vmax: 4, be: .35, sh: .4, pl: 1.15, fold: .5 })); return this.lay = new Drape(this.garm);
@@ -151,5 +159,5 @@ export class Hongyeon extends Hero {
     this.blink -= dt; if (this.blink < -.17) this.blink = 2 + Math.random() * 3.4; const u = this.hemU.lid, b = this.blink; u.value = s.mode === 'dead' ? damp(u.value, 1, 8, dt) : s.mode === 'hurt' ? damp(u.value, .7, 20, dt) : b < 0 ? sin(clamp(-b / .17) * PI) : damp(u.value, 0, 20, dt);
   }
   skinCloth() { }
-  bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .58)); this.sword.localToWorld(b.set(0, 0, .86)); }
+  bladePoints(a, b) { this.stem.localToWorld(a.set(0, 0, .45)); this.stem.localToWorld(b.set(0, 0, .73)); }
 }
