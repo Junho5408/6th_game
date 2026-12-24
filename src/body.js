@@ -81,6 +81,11 @@ export class Body {
       if (s.sleeve && this.armAxis) { const ax = this.armAxis[s.j.name.endsWith('L') ? 'L' : 'R'], f = T.dot(ax), m = .05 + .95 * smooth(.35, .8, -ax.y); if (f > m) { T.addScaledVector(ax, m - f).normalize(); s.b.lerp(s.a, .5); } } // 뻗은 팔에서 소매가 손을 덮지 않게
       s.a.copy(X).addScaledVector(T, len); T.applyQuaternion(QP.invert()); j.quaternion.setFromUnitVectors(s.dir, T); j.updateMatrixWorld(true);
     }
+    if (this.hairBack) { // 뒷머리는 이웃 가닥과 함께 휘어 종이처럼 접히지 않게 한다
+      const R = this.locks ||= (() => { const o = []; for (const s of this.sp) { const m = s.name.match(/^hair(\d+)_/); if (m && !s.front) (o[s.depth] ||= [])[+m[1]] = s; } return o.map(r => r.filter(Boolean)); })();
+      for (const r of R) for (let k = 0; k < 2; k++) { const q = r.map(s => s.j.quaternion.clone()); r.forEach((s, i) => { const o = s.j.quaternion, a = q[max(i - 1, 0)], b = q[min(i + 1, r.length - 1)]; o.slerp(HQ.copy(a).slerp(b, .5), .5); }); }
+      for (const s of R[0]) s.j.updateMatrixWorld(true); for (const r of R) for (const s of r) { T.setFromMatrixPosition(s.j.children[0].matrixWorld); s.b.add(T).sub(s.a); s.a.copy(T); }
+    }
     if (this.ring) { // 이웃한 치마 가닥끼리 당겨 천이 한 장처럼 움직이게 한다
       const R = this.rings ||= (() => { const o = []; for (const s of this.sp) if (s.skirt) { const [, c] = s.name.match(/skirt(\d+)_/); (o[s.depth] ||= [])[+c] = s; } return o; })(), n = this.ring;
       for (const r of R) { for (let k = 0; k < 2; k++) { const q = r.map(s => s.j.quaternion.clone()); r.forEach((s, i) => { const a = q[(i + n - 1) % n], b = q[(i + 1) % n], c = q[i], o = s.j.quaternion, w = x => x.dot(c) < 0 ? -.25 : .25, u = w(a), v = w(b); o.set(c.x * .5 + a.x * u + b.x * v, c.y * .5 + a.y * u + b.y * v, c.z * .5 + a.z * u + b.z * v, c.w * .5 + a.w * u + b.w * v).normalize(); }); } }
@@ -94,7 +99,7 @@ export class Body {
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true)); return geo;
   }
 }
-const IU = new THREE.Matrix4(), DOWN = V(0, -1, 0), X = V(), D = V(), T = V(), S = V(), QP = new THREE.Quaternion(), QL = new THREE.Quaternion();
+const IU = new THREE.Matrix4(), DOWN = V(0, -1, 0), X = V(), D = V(), T = V(), S = V(), QP = new THREE.Quaternion(), QL = new THREE.Quaternion(), HQ = new THREE.Quaternion();
 // 몸판 표면 위의 점: 높이 y, 각도 a (0 = 정면, + = 왼쪽)
 export function surfaceOf(geo, REST) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setIndex(geo.index); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), ray = new THREE.Raycaster(), spine = ['hips', 'spine', 'chest', 'upper', 'neck'].map(n => REST[n]);
