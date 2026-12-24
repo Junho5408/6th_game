@@ -51,9 +51,9 @@ export const HAIR = `float hs=0.;vec3 hp=vec3(1.);float cpF=0.;{float l=floor(vH
   c*=mix(vec3(1.),vec3(.60,.51,.48),in1);c*=mix(vec3(1.),vec3(.60,.51,.48),max(cp*smoothstep(1.60,1.55,vR.y),smoothstep(.05,-.25,dot(vNr.xz,normalize(vR.xz-vec2(.004,-.01))))*top));
   c*=mix(vec3(1.),vec3(.56,.47,.43),top*smoothstep(.25,.55,eyeV.z)*smoothstep(.016,.003,vR.z)*max(smoothstep(.100,.085,abs(vR.x-.0046)),smoothstep(.140,.125,abs(vR.x-.0046))*smoothstep(.75,.35,vNr.x*sign(vR.x)))*smoothstep(1.625,1.59,vR.y));
   c*=mix(1.,.90,smoothstep(.65,1.,t)*(1.-cp));c*=mix(mix(.88,.80,bk),1.05,smoothstep(.28,.58,vn(vec2(atan(vR.x-.004,vR.z+.01)*5.5+vR.y*.6,vR.y*1.4+3.))));{float w=fract(id*.618+.15),m=.70+.18*vn(vec2(id*3.7,t*4.));hp*=mix(vec3(1.),vec3(.60,.52,.46),bk*top*(1.-rw)*(1.-cp)*smoothstep(m,1.,abs(u-.5)*2.)*(.45+.55*w)*smoothstep(.10,.30,t));} // 큰 다발 사이의 그늘. 폭이 흔들리며 끝까지 이어진다
-  diffuseColor.rgb=c;cpF=cp;}`;
+  diffuseColor.rgb=c;cpF=max(cp,in1*.8);}`;
 // 해와 하늘의 색이 앞뒤 머리를 회색과 노랑으로 갈라놓지 않게, 밝기만 받고 색은 원화의 회베이지에 묶는다
-const ASH = 'if(cpF>.5)outgoingLight=diffuseColor.rgb*1.12;{float l=dot(outgoingLight,vec3(.30,.55,.15));outgoingLight=mix(outgoingLight,mix(vec3(1.37,.895,.62),vec3(1.27,.915,.75),smoothstep(.15,.65,l))*l*mix(1.34,.72,smoothstep(.22,.85,l)),.90);outgoingLight=mix(outgoingLight*hp,outgoingLight*1.12+vec3(.13,.12,.105),hs);}';
+const ASH = 'if(cpF>.5)outgoingLight=diffuseColor.rgb*(cpF>.9?1.12:.40);{float l=dot(outgoingLight,vec3(.30,.55,.15));outgoingLight=mix(outgoingLight,mix(vec3(1.37,.895,.62),vec3(1.27,.915,.75),smoothstep(.15,.65,l))*l*mix(1.34,.72,smoothstep(.22,.85,l)),.90);outgoingLight=mix(outgoingLight*hp,outgoingLight*1.12+vec3(.13,.12,.105),hs);}';
 // 치마는 실시간으로 계산한 천(garment.js)의 곡면을 따라간다. 허리께에서만 몸의 뼈로 이어진다
 const DRAPE = GLSL_GARMENT + 'attribute float sk,ct,sl;\n', drape = (out = '') => `if(sk>.01){vec3 P,N;garment(P,N);float k=smoothstep(.95,.90,position.y);transformed=mix(transformed,P,k);objectNormal=normalize(mix(objectNormal,N,k));${out}}`, CLOTH = ['black', 'coat', 'gold'];
 const J0 = [[.0948, .858, .0386], [.1049, .472, -.0147], [.1040, .090, -.0414], [.1040, .040, .0586]]; // 원형 자세의 다리: 골반, 무릎, 발목, 발끝
