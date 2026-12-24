@@ -17,9 +17,9 @@ const T = Object.fromEntries(['skin', 'hand', 'front', 'back', 'coat', 'shade'].
 // 안치마 주름: uv.x = 2 + 주름의 깊이
 export const PLEAT = `{float k=vH.x-2.;if(k>-.01)diffuseColor.rgb*=mix(.50,1.75,smoothstep(.35,1.,k))*(1.-.35*(1.-smoothstep(0.,.10,vH.y)));}`;
 // 조명을 거치며 붉게 끓는 살색을 원화의 맑은 색으로 되돌린다
-const FAIR = '{vec3 c=outgoingLight;float l=dot(c,vec3(.30,.55,.15)),s=1.-min(c.g,c.b)/max(c.r,.001),k=smoothstep(.50,.72,s);outgoingLight=mix(mix(c,vec3(1.155,.95,.885)*l,.78)*1.88,mix(vec3(l),c,.88),k);}';
+const FAIR = '{vec3 c=outgoingLight;float l=dot(c,vec3(.30,.55,.15)),s=1.-min(c.g,c.b)/max(c.r,.001),k=smoothstep(.50,.72,s);outgoingLight=mix(mix(c,vec3(1.155,.95,.885)*l,.78)*mix(1.,1.88,smoothstep(.02,.20,l)),mix(vec3(l),c,.88),k);outgoingLight*=min(1.,.90/max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)+.001));}';
 // 보는 각도에 따라 눈 그림을 바꾼다: 옆에서는 눈동자가 눈 앞면에 붙고 앞쪽이 열리며, 비스듬히 먼 쪽 눈은 눈꼬리가 안으로 들어온다
-const TURN = `{vec2 m=vec2(vR.x/.92-.005,vR.y/.92-.953);float ha=abs(atan(eyeV.x,eyeV.z)),hs=step(.02,vR.z)*(1.-smoothstep(.55,.92,ha))*smoothstep(.772,.786,m.y);if(hs>0.){m+=vec2(clamp(eyeV.x/max(eyeV.z,.2),-1.6,1.6)*.026-.0018,.0055);diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.62,.65),hs*smoothstep(.12,.55,textureLod(shade,vec2(m.x/.26+.5,(.95-m.y)/.26),0.).r));}}
+const TURN = `{vec2 m=vec2(vR.x/.92-.005,vR.y/.92-.953);float ha=abs(atan(eyeV.x,eyeV.z)),hs=step(.02,vR.z)*(1.-smoothstep(1.0,1.35,ha))*smoothstep(.772,.786,m.y);if(hs>0.){m+=vec2(clamp(eyeV.x/max(eyeV.z,.2),-1.6,1.6)*.026-.0018,.0055);diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.62,.65),hs*smoothstep(.12,.55,textureLod(shade,vec2(m.x/.26+.5,(.95-m.y)/.26),0.).r));}}
   diffuseColor.rgb*=mix(vec3(1.),vec3(.75,.60,.585),smoothstep(.84,.87,vD)*step(.0,vR.z)*(1.-smoothstep(1.560,1.575,vR.y))*step(1.48,vR.y)); // 턱 밑면은 목 그늘에 잇는다
   {float r=step(.0045,vR.x),g=r*2.-1.,o=clamp((vR.x-mix(-.0335,.0425,r))/.0225*g,-1.,1.),a=atan(eyeV.x*g,eyeV.z),y=vR.y-1.606;vec2 gx=dFdx(vMapUv),gy=dFdy(vMapUv);
   float d=step(.02,vR.z)*.55*smoothstep(-.60,-.95,a)*cos(o*1.5708)*exp(-pow(y/.017,4.))*.0255*g;if(d!=0.)diffuseColor.rgb=diffuse*textureGrad(map,vMapUv+vec2(d,0.),gx,gy).rgb;
@@ -33,7 +33,7 @@ const LID = `if(lid>.01&&vR.z>.02&&vR.y>1.590&&vR.y<1.640){float g=step(.0045,vR
   up=.0266*pow(q,.7)*pow(1.-q,1.2)+.0012*s+z,k=clamp(t/1.16,0.,1.),lo=-.0200*k*(1.-k),y=mix(up+.0008,lo,lid),b=vR.y-CORN-.0066*t-y,e=smoothstep(-.12,.02,t)*(1.-smoothstep(1.15,1.36,t)),cv=min(up+.0052+.0105*smoothstep(0.,.5,lid)*smoothstep(-.16,.0,t)*(1.-smoothstep(1.05,1.3,t)),.0168);
   vec3 c=mix(vec3(.820,.572,.560),vec3(.55,.045,.05),e*(.50*exp(-pow(max(b,0.)/.0050,2.))*smoothstep(-.1,.7,t)*(1.-smoothstep(.95,1.18,t))+.34*exp(-pow((t-.98)/.10,2.)-pow(b/.0045,2.))));c=mix(c,vec3(.36,.075,.07),.55*exp(-pow((b-.0062*(.55+.45*s))/.00055,2.))*smoothstep(.02,.3,t)*(1.-smoothstep(.75,1.05,t))*smoothstep(.1,.5,lid));
   diffuseColor.rgb=mix(diffuseColor.rgb,c,smoothstep(-.0006-.004*smoothstep(1.02,1.2,t),.0004+.003*smoothstep(1.02,1.2,t),b+.0058*(1.-smoothstep(.0,.07,t))*smoothstep(.1,.5,lid))*(1.-smoothstep(cv-.0018,cv+.0008,h))*smoothstep(-.18,-.12,t)*(1.-smoothstep(1.2,1.36,t)));
-  float w=.0017*mix(mix(.25,.5,smoothstep(.8,1.,abs(eyeV.x))),1.,smoothstep(0.,.55,t))*(1.-smoothstep(.92,1.14,t))*smoothstep(-.03,.06,t),n=.0062*smoothstep(.30,.95,t)*(1.-smoothstep(.90,1.0,t)),d=-b/max(n,1e-5),
+  float w=.0017*mix(mix(.25,.36,smoothstep(.8,1.,abs(eyeV.x))),1.,smoothstep(0.,.55,t))*(1.-smoothstep(.92,1.14,t))*smoothstep(-.03,.06,t),n=.0062*mix(smoothstep(.82,.95,t),1.,smoothstep(.6,1.,lid))*smoothstep(.30,.95,t)*(1.-smoothstep(.90,1.0,t)),d=-b/max(n,1e-5),
   ink=max(1.-smoothstep(w*.75,w+.00035,abs(b)),step(0.,d)*step(d,1.)*(1.-smoothstep(.16*(1.-d),.16*(1.-d)+.10,abs(fract(t*8.5+b*170.)-.5))));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.008,.010),ink*smoothstep(.0,.0006,w)*smoothstep(.02,.25,lid));}}`.replaceAll('CORN','1.6034');
 // 머릿결: uv.x = 다발 번호 + 너비 방향, uv.y = 뿌리 0에서 끝 1 (+2 안쪽 겹, +6 두피와 틀어 올린 머리)
 export const HAIR = `{float l=floor(vH.y*.5),t=vH.y-l*2.,cp=step(2.5,l),id=floor(vH.x),u=fract(vH.x),e=abs(u*2.-1.),a=mix(u*7.+id*17.+floor(t*.01),u*170.,cp);
