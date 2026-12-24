@@ -51,8 +51,8 @@ function stance(s, t, look) {
   if (!s.armed) { const c = t % 9, e = smooth(1.6, 2.5, c) * (1 - smooth(4.2, 5.2, c)), f = smooth(5.0, 5.6, c) * (1 - smooth(7.4, 8.2, c)); s.exhale = c > 5.2 && c < 6.9; o.l[0] += f * .30; o.l[1] -= f * .22; o.l[2] += f * .14; o.s[0] -= f * .09; o.s[1] += f * .10; o.Rd[1] += f * .30; o.R[0] -= f * .55; o.R[2] += f * .14; if (e > 0) for (const k of ['R', 'Rd', 'Rp', 'l', 's', 'm']) o[k] = o[k].map((x, i) => lerp(x, sip[k][i], e)); } // 가끔 한 모금
   return o;
 }
-function stride(s, base) { // 달릴 때 팔: 장죽은 뒤로 눕혀 들고 왼팔만 흔든다
-  const k = smooth(3.0, 5.0, s.speed), u = s.phase, c = cos(u - .25); return { ...base, R: [lerp(-1.25 - c * .50, -1.80 - c * .18, k), lerp(-.78, -.80, k) + sin(u * 2) * .03, lerp(.80, .92, k)], Rd: [lerp(-2.75, -2.60, k), lerp(.42, -.22, k) + sin(u * 2 - 1) * .05], Rp: [-1, -.2, -.6], L: [lerp(1.35 + c * 1.45, 2.30 + c * .75, k), lerp(-1.02 + .28 * c * c, -.55 + c * .12, k), lerp(.80 + c * .10, .92, k)], Lp: [.7, -.4, -1], Lw: [-.25 - k * .3, 0, .1] };
+function stride(s, base) { // 달릴 때 팔: 장죽은 뒤로 눕혀 들고 왼팔만 흔든다. 두 팔을 조금 옆으로 벌려, 처진 소매가 손과 손목을 지나지 않게 한다
+  const k = smooth(3.0, 5.0, s.speed), u = s.phase, c = cos(u - .25); return { ...base, R: [lerp(-1.25 - c * .50, -1.42 - c * .18, k), lerp(-.78, -.80, k) + sin(u * 2) * .03, lerp(.80, .92, k)], Rd: [lerp(-2.75, -2.60, k), lerp(.42, -.22, k) + sin(u * 2 - 1) * .05], Rp: [-1, -.2, -.6], L: [lerp(1.35 + c * 1.45, 2.05 + c * .75, k), lerp(-1.02 + .28 * c * c, -.55 + c * .12, k), lerp(.80 + c * .10, .92, k)], Lp: [.7, -.4, -1], Lw: [-.25 - k * .3, 0, .1] };
 }
 const mix = (a, b, k) => { const o = {}; for (const n in a) o[n] = a[n].map((x, i) => lerp(x, b[n][i], k)); return o; }, rest = (a, k = .6) => ({ ...mix(a, GUARD, k), fr: mix(a, GUARD, k * .5).fr, fl: mix(a, GUARD, k * .5).fl, h: [a.h[0] * .5, a.h[1] * .55, a.h[2] * .5] }); // 친 뒤 허리와 소매가 늦게 풀려 돌아오는 자세
 export const PIPE_CLIPS = {
