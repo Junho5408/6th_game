@@ -11,7 +11,7 @@ import { Drape, GLSL_GARMENT } from './drape.js';
 import { INNER, OUTER } from '../model/hongyeon/skirt.js';
 import * as DATA from '../model/hongyeon/hongyeon.js';
 
-const T = Object.fromEntries(['skin', 'hand', 'front', 'back', 'coat', 'shade', 'hair'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = n === 'hair' ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (n === 'hair') t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return [n, t]; }));
+const T = Object.fromEntries(['skin', 'hand', 'front', 'back', 'coat', 'shade', 'hair'].map(n => { const t = new THREE.TextureLoader().load(new URL(`../model/hongyeon/${n}.webp`, import.meta.url).href); t.flipY = false; t.colorSpace = n === 'hair' ? THREE.NoColorSpace : THREE.SRGBColorSpace; if (n === 'hair') t.wrapS = THREE.RepeatWrapping; t.anisotropy = n === 'hair' ? 2 : 8; return [n, t]; }));
 
 // 눈은 텍스처에 그려져 있으므로, 눈꺼풀을 셰이더로 덧그려 감는다
 // 안치마 주름: uv.x = 2 + 주름의 깊이
@@ -46,7 +46,7 @@ export const HAIR = `float hs=0.;vec3 hp=vec3(1.);float cpF=0.;{float l=floor(vH
   // 윤기는 머리 둘레를 따라 같은 높이에 걸린다: 앞머리 가운데, 정수리 옆, 등에 옅게
   float j=.012*(fract(id*.37)-.5);vec2 g1=vec2(gx.x,dFdx(vR.y)/.075),g2=vec2(gy.x,dFdy(vR.y)/.075);
   float a=(1.660+j-vR.y)/.075,b=(1.745+j-vR.y)/.075,d=(1.60+j*9.-vR.y)/.16,e=(1.30+j*14.-vR.y)/.20;
-  #define GL(v,s) (textureGrad(hTex,vec2(q.x,clamp(v,.004,.996)),g1*vec2(1.,s),g2*vec2(1.,s)).b*step(0.,v)*step(v,1.))
+  #define GL(v,s) (v>0.&&v<1.&&top>.5?textureGrad(hTex,vec2(q.x,clamp(v,.004,.996)),g1*vec2(1.,s),g2*vec2(1.,s)).b:0.)
   hs=top*(1.-rw)*max(max(GL(a,1.)*smoothstep(.0,.06,vR.z),GL(b,1.)*.65),bk*max(GL(d,.47)*.62,GL(e,.37)*.22))*(1.-h.g*.7);
   c*=mix(vec3(1.),vec3(.60,.51,.48),in1);c*=mix(vec3(1.),vec3(.60,.51,.48),max(cp*smoothstep(1.60,1.55,vR.y),smoothstep(.05,-.25,dot(vNr.xz,normalize(vR.xz-vec2(.004,-.01))))*top));
   c*=mix(vec3(1.),vec3(.56,.47,.43),top*smoothstep(.25,.55,eyeV.z)*smoothstep(.016,.003,vR.z)*max(smoothstep(.100,.085,abs(vR.x-.0046)),smoothstep(.140,.125,abs(vR.x-.0046))*smoothstep(.75,.35,vNr.x*sign(vR.x)))*smoothstep(1.625,1.59,vR.y));
