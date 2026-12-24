@@ -15,6 +15,7 @@ hV, hF = load_head(); LP = sorted(loops(hF), key=lambda l: -len(l)); info = [(l,
 eyeL = max((l for l, c in info if .03 < c[1] < .07 and len(l) < 200), key=lambda l: hV[l][:, 0].mean()); eyeR = min((l for l, c in info if .03 < c[1] < .07 and len(l) < 200), key=lambda l: hV[l][:, 0].mean()); mouth = min((l for l, c in info), key=lambda l: hV[l][:, 1].max() if len(l) < 200 else 9)
 # 원화의 눈 트임(화면 오른쪽 눈, 920px)
 EU = np.array([[496, 346], [501, 340], [507, 334], [515, 328.5], [524, 325.5], [533, 325], [543, 326.5], [553, 329], [562, 331], [569, 334]], float); EL_ = np.array([[496, 346], [503, 346.8], [512, 347.3], [522, 349], [532, 350], [541, 349.5], [549, 347.5], [557, 343.5], [564, 338.5], [569, 334]], float)
+EU[:, 1] += .6 * np.sin(np.linspace(0, np.pi, 10)) ** .7; EL_[:, 1] += .5 * np.sin(np.linspace(0, np.pi, 10)) ** .7      # 위 눈꺼풀이 홍채를 누르는 나른한 눈
 src, dst = [], []
 def eye_target(P):
     x = abs(P[:, 0]); t = (x - x.min()) / (x.max() - x.min()); i, o = P[x.argmin()], P[x.argmax()]; up = P[:, 1] > i[1] + (o[1] - i[1]) * t
@@ -36,7 +37,7 @@ HV[:, 2] += fr_ * (mq * (.0030 * bump(qy(447), .0036) + .0034 * bump(qy(462.5), 
 HV[:, 2] -= fr_ * .0004 * np.exp(-(X_ / .010) ** 2) * bump(qy(400), .012)                         # 코끝을 조금 낮춰 부드럽게
 HV[:, 2] -= fr_ * .0018 * np.exp(-(X_ / .017) ** 2) * bump(qy(336), .012)                          # 눈 사이 콧대 뿌리의 오목
 HV[:, 2] += fr_ * (.0018 * np.exp(-(X_ / .028) ** 2) * bump(.730, .013) - .0016 * np.exp(-(X_ / .016) ** 2) * bump(.694, .007))      # 입 둘레와 턱끝을 앞으로
-HV[:, 2] += ss(.150, .195, HV[:, 2]) * (.0112 * np.exp(-(X_ / .023) ** 2) * np.exp(-((Y_ - .7000) / .0150) ** 2) + .0040 * np.exp(-(X_ / .040) ** 2) * bump(.715, .020)) - fr_ * .0030 * np.exp(-(X_ / .016) ** 2) * bump(.7225, .0045)      # 턱끝을 앞으로 내고 아랫입술 밑을 오목하게
+HV[:, 2] += ss(.150, .195, HV[:, 2]) * (.0090 * np.exp(-(X_ / .023) ** 2) * np.exp(-((Y_ - .7000) / .0150) ** 2) + .0040 * np.exp(-(X_ / .040) ** 2) * bump(.715, .020)) - fr_ * .0008 * np.exp(-(X_ / .016) ** 2) * bump(.7225, .0045)      # 턱끝을 앞으로 내고 아랫입술 밑을 오목하게
 k_ = fr_ * ss(.716, .690, Y_); HV[:, 1] += k_ * .0024; nt_ = qy(403); HV[:, 2] += fr_ * .0030 * np.exp(-(X_ / .026) ** 2) * bump(qy(456), .013); HV[:, 2] -= fr_ * .0012 * np.exp(-(X_ / .011) ** 2) * bump(nt_, .0085)      # 코끝을 둥글린다
 e_x = np.abs(X_); e_k = ss(.080, .090, e_x) * (HV[:, 2] < .150); HV[:, 0] = HX0 + np.sign(X_) * (e_x - e_k * (e_x - .082) * .45); HV[:, 1] -= e_k * (HV[:, 1] - .772) * .16; HV[:, 2] -= e_k * (HV[:, 2] - .125) * .1   # 귀를 줄여 머리에 붙인다
 # 콧날과 입술 둘레를 문질러 부드럽게
@@ -44,6 +45,24 @@ import scipy.sparse as sp
 e_ = np.unique(np.sort(np.vstack([hF[:, [0, 1]], hF[:, [1, 2]], hF[:, [2, 0]]]), 1), axis=0); Ad = sp.coo_matrix((np.ones(len(e_) * 2), (np.r_[e_[:, 0], e_[:, 1]], np.r_[e_[:, 1], e_[:, 0]])), shape=(len(HV),) * 2).tocsr(); Ad = sp.diags(1 / np.asarray(Ad.sum(1)).ravel()) @ Ad
 lam = fr_ * np.maximum(np.exp(-(X_ / .016) ** 2) * ss(.748, .756, Y_) * (1 - ss(.785, .80, Y_)), .6 * np.exp(-(X_ / .024) ** 4) * bump(.729, .014)); lam[np.r_[eyeL, eyeR]] = 0; keepm = HV[mouth].copy()
 for _ in range(13): HV = HV + (lam * .6)[:, None] * (Ad @ HV - HV); HV[mouth, :2] = keepm[:, :2]; o_ = np.argsort(Mx); HV[mouth[o_], 2] = nd.uniform_filter1d(HV[mouth[o_], 2], 5)
+# 깊이 조각: 정면 윤곽은 원화 그대로 두고 앞뒤로만 다듬는다 (|x|, y, 너비, 높이, 깊이)
+f2_ = ss(.140, .185, HV[:, 2]); X_ = HV[:, 0] - HX0
+def relax(m, n):  # 고른 자리만 둥글린다. 앞뒤 깊이만 바꾼다
+    for _ in range(n): HV[:, 2] += m * .6 * (Ad @ HV[:, 2] - HV[:, 2])
+def blob(cx, cy, sx, sy, a): HV[:, 2] += f2_ * a * np.exp(-((np.abs(X_) - cx) / sx) ** 2 - ((HV[:, 1] - cy) / sy) ** 2)
+ml_ = np.zeros(len(HV)); ml_[np.r_[eyeL, eyeR]] = 1; ey_ = np.minimum(1, ml_ + sum(np.exp(-np.min(np.linalg.norm(HV[:, None, :2] - HV[l][None, ::4, :2], axis=2), 1) / .004) for l in (eyeL, eyeR)))
+relax(f2_ * (1 - ey_) * np.exp(-(X_ / .030) ** 4) * np.exp(-((HV[:, 1] - .7300) / .0125) ** 4), 60)      # 처마 같던 윗입술을 편 뒤 다시 빚는다
+blob(0, .7352, .0125, .0030, .0014); blob(.0045, .7345, .0055, .0026, .0007); blob(0, .7258, .0120, .0040, .0042); blob(0, .7304, .0150, .0013, -.0012); relax(f2_ * np.exp(-(X_ / .022) ** 4) * np.exp(-((HV[:, 1] - .7165) / .0085) ** 4), 30)      # 윗입술, 아랫입술, 입선, 입술 밑
+relax(f2_ * (1 - ey_) * np.exp(-(X_ / .014) ** 4) * ss(.7490, .7540, HV[:, 1]) * (1 - ss(.782, .800, HV[:, 1])), 10); blob(.0065, .7640, .0045, .0140, .0028); blob(0, .7560, .0075, .0065, -.0032); blob(0, .7740, .0060, .0080, .0014); blob(0, .7640, .0050, .0045, .0010); blob(.0085, .7535, .0040, .0035, .0016)      # 콧대에 폭을, 코끝과 콧방울에 살을 준다
+blob(.0640, .8020, .0150, .0130, -.0040); blob(.0500, .7640, .0150, .0130, .0036); blob(.0470, .7300, .0140, .0130, -.0034); blob(.0240, .7030, .0100, .0100, -.0048); blob(0, .7050, .0105, .0062, .0006)      # 눈가, 광대, 볼 아래, 턱 옆, 턱끝
+relax(f2_ * (1 - ey_) * .8 * (np.abs(X_) > .012), 5)
+# 그림이 놓이는 자리(fcp)에 입체의 눈, 코, 입, 턱끝을 정확히 맞춘다: 입에서 턱끝까지가 원화보다 길지 않게
+from scipy.interpolate import PchipInterpolator
+fy0, fy1 = (fcp(A(HX0, q))[1] * 920 / 2048 for q in (.80, .70)); qf = lambda Y: .80 - (Y - fy0) / (fy1 - fy0) * .10; kx = 1 / ((fcp(A(HX0 + .02, .76))[0] - fcp(A(HX0, .76))[0]) * 920 / 2048 / .02) / PXQ
+HV[:, 1] = PchipInterpolator([.40, .6890, qy(454), qy(405), qy(337), .845, 1.10], [.409, qf(526.5), qf(454), qf(405), qf(337), .845, 1.10])(HV[:, 1]); x_ = HV[:, 0] - HX0; HV[:, 0] = HX0 + x_ * (1 - (1 - kx) * f2_ * (1 - ss(.052, .076, np.abs(x_))) * ss(.700, .725, HV[:, 1])) - .022 * x_ * ss(.025, .050, np.abs(x_)) * np.exp(-((HV[:, 1] - .7440) / .0150) ** 2)      # 볼 아래를 원화만큼 갸름하게
+jm_ = (1 - ss(.712, .722, HV[:, 1])) * (1 - ss(.030, .040, np.abs(HV[:, 0] - HX0))) * .5
+for _ in range(8): HV = HV + jm_[:, None] * (Ad @ HV - HV)      # 턱끝 둘레의 각을 편다
+l_ = mouth[::-1]; hF = np.vstack([hF] + [[[l_[i], l_[i + 1], l_[-1 - i]], [l_[i + 1], l_[-2 - i], l_[-1 - i]]] for i in range(len(l_) // 2 - 1)]); hF = hF[(hF[:, 0] != hF[:, 1]) & (hF[:, 1] != hF[:, 2]) & (hF[:, 0] != hF[:, 2])]      # 입선의 틈을 메운다
 def hnorm(V, F):
     n = np.zeros_like(V); fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
     for k in range(3): np.add.at(n, F[:, k], fn)
@@ -57,7 +76,7 @@ def patch_eye(l, deep):  # 눈알: 눈꺼풀 두께만큼 물러난 볼록한 �
     F = np.vstack(F); nn = hnorm(V, F)
     if nn[:, 2].sum() < 0: F = F[:, ::-1]
     return V, F
-EYES = [patch_eye(l, .0042) for l in (eyeL, eyeR)]; FLAT = [patch_eye(l, 0.) for l in (eyeL, eyeR)]
+EYES = [patch_eye(l, .0026) for l in (eyeL, eyeR)]; FLAT = [patch_eye(l, 0.) for l in (eyeL, eyeR)]
 def join(L_):
     V, F, n = [], [], 0
     for v, f in L_: V.append(v); F.append(f + n); n += len(v)
