@@ -39,18 +39,19 @@ const LID = `if(lid>.01&&vR.z>.02&&vR.y>1.590&&vR.y<1.640){float g=step(.0045,vR
 export const HAIR = `float hs=0.;vec3 hp=vec3(1.);float cpF=0.;{float l=floor(vH.y*.5),t=vH.y-l*2.,cp=step(1.5,l),id=floor(vH.x),u=fract(vH.x),rw=1.-step(.5,abs(id-3.));rw*=1.-cp;float bk=smoothstep(.0,-.05,vR.z),in1=step(.5,l)*step(l,1.5),top=step(l,.5);
   // 붓질로 그린 텍스처(tools/hongyeon/hairtex.py). R 명암, G 가는 선, B 윤기
   vec2 q=mix(vec2(vH.x*.125,t),vec2(vR.z*4.5+vR.y*1.5,.22+abs(vR.x-.0046)*5.),cp),gx=dFdx(q),gy=dFdy(q);vec3 h=textureGrad(hTex,q,gx,gy).rgb;
-  float n=mix(h.r,.62,in1*.45);vec3 c=vec3(.72,.61,.51);hp=mix(vec3(.36,.265,.205),vec3(.80,.755,.70),smoothstep(.18,.58,n));hp=mix(hp,vec3(1.03,1.02,1.),smoothstep(.60,.80,n));hp*=mix(1.,.86+.20*fract(id*.618+.3),top*(1.-rw)*(1.-cp));hp=mix(vec3(mix(1.,.90,cp)),hp,mix(1.,.5,in1));{float k=cp*smoothstep(1.735,1.685,vR.y);h.g*=1.-k;hp=mix(hp,vec3(.70,.62,.56),k);}hp=mix(hp,vec3(.26,.18,.14),h.g*mix(.85,.35,in1)); // 그림의 명암은 조명 뒤에 곱한다
+  h.g*=1.-.4*bk*top;float n=mix(h.r,.62,max(in1*.45,bk*top*.35));vec3 c=vec3(.72,.61,.51);hp=mix(vec3(.36,.265,.205),vec3(.80,.755,.70),smoothstep(.18,.58,n));hp=mix(hp,vec3(1.03,1.02,1.),smoothstep(.60,.80,n));hp*=mix(1.,.86+.20*fract(id*.618+.3),top*(1.-rw)*(1.-cp));hp=mix(vec3(mix(1.,.90,cp)),hp,mix(1.,.5,in1));{float k=cp*smoothstep(1.735,1.685,vR.y);h.g*=1.-k;hp=mix(hp,vec3(.70,.62,.56),k);}hp=mix(hp,vec3(.26,.18,.14),h.g*mix(.85,.35,in1)); // 그림의 명암은 조명 뒤에 곱한다
   c*=mix(1.,.86,smoothstep(.12,-.02,vR.z)*(1.-bk));c*=mix(mix(.60,.84,bk),1.,mix(smoothstep(0.,.25,t),1.,cp));
   // 가르마 안쪽의 그늘진 뿌리
   c*=mix(1.,.55,cp*smoothstep(.034,.022,abs(vR.x-.0046))*smoothstep(1.715,1.700,vR.y)*smoothstep(.05,.08,vR.z));
   // 윤기는 머리 둘레를 따라 같은 높이에 걸린다: 앞머리 가운데, 정수리 옆, 등에 옅게
   float j=.012*(fract(id*.37)-.5);vec2 g1=vec2(gx.x,dFdx(vR.y)/.075),g2=vec2(gy.x,dFdy(vR.y)/.075);
-  float a=(1.660+j-vR.y)/.075,b=(1.745+j-vR.y)/.075,d=(1.60+j*3.-vR.y)/.16,e=(1.30+j*6.-vR.y)/.20;
+  float a=(1.660+j-vR.y)/.075,b=(1.745+j-vR.y)/.075,d=(1.60+j*9.-vR.y)/.16,e=(1.30+j*14.-vR.y)/.20;
   #define GL(v,s) (textureGrad(hTex,vec2(q.x,clamp(v,.004,.996)),g1*vec2(1.,s),g2*vec2(1.,s)).b*step(0.,v)*step(v,1.))
-  hs=top*(1.-rw)*max(max(GL(a,1.)*smoothstep(.0,.06,vR.z),GL(b,1.)*.65),bk*max(GL(d,.47)*.62,GL(e,.37)*.34))*(1.-h.g*.7);
+  hs=top*(1.-rw)*max(max(GL(a,1.)*smoothstep(.0,.06,vR.z),GL(b,1.)*.65),bk*max(GL(d,.47)*.62,GL(e,.37)*.22))*(1.-h.g*.7);
   c*=mix(vec3(1.),vec3(.60,.51,.48),in1);c*=mix(vec3(1.),vec3(.60,.51,.48),max(cp*smoothstep(1.60,1.55,vR.y),smoothstep(.05,-.25,dot(vNr.xz,normalize(vR.xz-vec2(.004,-.01))))*top));
   c*=mix(vec3(1.),vec3(.56,.47,.43),top*smoothstep(.25,.55,eyeV.z)*smoothstep(.016,.003,vR.z)*max(smoothstep(.100,.085,abs(vR.x-.0046)),smoothstep(.140,.125,abs(vR.x-.0046))*smoothstep(.75,.35,vNr.x*sign(vR.x)))*smoothstep(1.625,1.59,vR.y));
-  c*=mix(1.,.90,smoothstep(.65,1.,t)*(1.-cp));c*=mix(mix(.88,.80,bk),1.05,smoothstep(.28,.58,vn(vec2(atan(vR.x-.004,vR.z+.01)*5.5+vR.y*.6,vR.y*1.4+3.))));diffuseColor.rgb=c;cpF=cp;}`;
+  c*=mix(1.,.90,smoothstep(.65,1.,t)*(1.-cp));c*=mix(mix(.88,.80,bk),1.05,smoothstep(.28,.58,vn(vec2(atan(vR.x-.004,vR.z+.01)*5.5+vR.y*.6,vR.y*1.4+3.))));{float w=fract(id*.618+.15),m=.70+.18*vn(vec2(id*3.7,t*4.));hp*=mix(vec3(1.),vec3(.60,.52,.46),bk*top*(1.-rw)*(1.-cp)*smoothstep(m,1.,abs(u-.5)*2.)*(.45+.55*w)*smoothstep(.10,.30,t));} // 큰 다발 사이의 그늘. 폭이 흔들리며 끝까지 이어진다
+  diffuseColor.rgb=c;cpF=cp;}`;
 // 해와 하늘의 색이 앞뒤 머리를 회색과 노랑으로 갈라놓지 않게, 밝기만 받고 색은 원화의 회베이지에 묶는다
 const ASH = 'if(cpF>.5)outgoingLight=diffuseColor.rgb*1.12;{float l=dot(outgoingLight,vec3(.30,.55,.15));outgoingLight=mix(outgoingLight,mix(vec3(1.37,.895,.62),vec3(1.27,.915,.75),smoothstep(.15,.65,l))*l*mix(1.34,.72,smoothstep(.22,.85,l)),.90);outgoingLight=mix(outgoingLight*hp,outgoingLight*1.12+vec3(.13,.12,.105),hs);}';
 // 치마는 실시간으로 계산한 천(garment.js)의 곡면을 따라간다. 허리께에서만 몸의 뼈로 이어진다
