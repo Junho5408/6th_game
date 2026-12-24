@@ -15,7 +15,7 @@ hV, hF = load_head(); LP = sorted(loops(hF), key=lambda l: -len(l)); info = [(l,
 eyeL = max((l for l, c in info if .03 < c[1] < .07 and len(l) < 200), key=lambda l: hV[l][:, 0].mean()); eyeR = min((l for l, c in info if .03 < c[1] < .07 and len(l) < 200), key=lambda l: hV[l][:, 0].mean()); mouth = min((l for l, c in info), key=lambda l: hV[l][:, 1].max() if len(l) < 200 else 9)
 # 원화의 눈 트임(화면 오른쪽 눈, 920px)
 EU = np.array([[496, 346], [501, 340], [507, 334], [515, 328.5], [524, 325.5], [533, 325], [543, 326.5], [553, 329], [562, 331], [569, 334]], float); EL_ = np.array([[496, 346], [503, 346.8], [512, 347.3], [522, 349], [532, 350], [541, 349.5], [549, 347.5], [557, 343.5], [564, 338.5], [569, 334]], float)
-EU[:, 1] += 2.2 * np.sin(np.linspace(0, np.pi, 10)) ** .7; EL_[:, 1] += .5 * np.sin(np.linspace(0, np.pi, 10)) ** .7      # 위 눈꺼풀이 홍채를 누르는 나른한 눈
+EU[:, 1] += .9 * np.sin(np.linspace(0, np.pi, 10)) ** .7; EL_[:, 1] += 1.1 * np.sin(np.linspace(0, np.pi, 10)) ** .7      # 위 눈꺼풀이 홍채를 누르는 나른한 눈
 src, dst = [], []
 def eye_target(P):
     x = abs(P[:, 0]); t = (x - x.min()) / (x.max() - x.min()); i, o = P[x.argmin()], P[x.argmax()]; up = P[:, 1] > i[1] + (o[1] - i[1]) * t
@@ -82,6 +82,7 @@ def patch_eye(l, deep):  # 눈알: 눈꺼풀 두께만큼 물러난 볼록한 �
     F = np.vstack(F); nn = hnorm(V, F)
     if nn[:, 2].sum() < 0: F = F[:, ::-1]
     return V, F
+q_ = HV[:, 0] - HX0; HV[:, 0] = HX0 + q_ * (1 - .05 * ss(.768, .735, HV[:, 1]) * ss(.012, .045, abs(q_)))      # 볼 아래에서 턱까지 갸름하게
 EYES = [patch_eye(l, .0007) for l in (eyeL, eyeR)]; FLAT = [patch_eye(l, 0.) for l in (eyeL, eyeR)]
 def join(L_):
     V, F, n = [], [], 0
