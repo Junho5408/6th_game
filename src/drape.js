@@ -1,0 +1,27 @@
+// 치마 그리기: garment.js가 계산한 성긴 천을 원래 옷의 촘촘한 점들에 입힌다
+import * as THREE from 'three';
+const { min, max, hypot } = Math;
+// 성긴 천을 매끈한 곡면(B-스플라인)으로 이어, 무늬가 있는 원래 옷의 점들을 그 위에 얹는다
+const W = t => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], D = t => [-((1 - t) ** 2) / 2, (3 * t * t - 4 * t) / 2, (-3 * t * t + 2 * t + 1) / 2, t * t / 2];
+export const GLSL_GARMENT = `uniform highp sampler2D gTex;attribute vec3 gu,go,gn;
+vec4 gw(float t){float s=1.-t;return vec4(s*s*s,3.*t*t*t-6.*t*t+4.,-3.*t*t*t+3.*t*t+3.*t+1.,t*t*t)/6.;}vec4 gd(float t){float s=1.-t;return vec4(-s*s,3.*t*t-4.*t,-3.*t*t+2.*t+1.,t*t)*.5;}
+void garment(out vec3 P,out vec3 N){vec2 f=floor(gu.xy),t=gu.xy-f;vec4 a=gw(t.x),b=gw(t.y),c=gd(t.x),d=gd(t.y);ivec2 o=ivec2(f)+ivec2(0,int(gu.z));vec3 U=vec3(0.),V=vec3(0.);P=vec3(0.);
+for(int j=0;j<4;j++){vec3 r=vec3(0.),q=vec3(0.);for(int i=0;i<4;i++){vec3 x=texelFetch(gTex,o+ivec2(i,j),0).xyz;r+=x*a[i];q+=x*c[i];}P+=r*b[j];U+=q*b[j];V+=r*d[j];}
+vec3 T=normalize(U),n=normalize(cross(V,U)),B=cross(n,T);P+=T*go.x+B*go.y+n*go.z;N=normalize(T*gn.x+B*gn.y+n*gn.z);}`;
+export class Drape {
+  constructor(g) { this.g = g; const { a, b } = g; this.w = max(a.C, b.C) + 3; this.h = a.R + b.R + 4; this.buf = new Float32Array(this.w * this.h * 4); this.base = [0, a.R + 2]; this.tex = new THREE.DataTexture(this.buf, this.w, this.h, THREE.RGBAFormat, THREE.FloatType); this.u = { value: this.tex }; }
+  // 이웃한 점끼리 한 번 고르게 해 자잘한 구김은 지우고 큰 주름만 남긴다
+  calm(s, x) { const { R, C, wrap } = s, o = s.sm ||= new Float32Array(x.length); for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = (r * C + c) * 3, l = c ? i - 3 : wrap ? i + (C - 1) * 3 : -1, e = c < C - 1 ? i + 3 : wrap ? i - (C - 1) * 3 : -1, u = r ? i - C * 3 : -1, d = r < R - 1 ? i + C * 3 : -1, h = l >= 0 && e >= 0 ? .3 : 0, v = u >= 0 && d >= 0 && r > 1 ? .2 : 0; for (let k = 0; k < 3; k++) o[i + k] = x[i + k] * (1 - h - v) + (h ? (x[l + k] + x[e + k]) * h / 2 : 0) + (v ? (x[u + k] + x[d + k]) * v / 2 : 0); } return o; }
+  // 가장자리 밖에 한 줄씩 덧대 끝까지 곡면이 이어지게 한다
+  pack(rest) { const { buf, w, g } = this; [g.a, g.b].forEach((s, k) => { const X = this.calm(s, rest ? s.rest : s.x), { R, C, wrap } = s, W_ = wrap ? C + 3 : C + 2, B = this.base[k], at = (r, c) => ((B + r) * w + c) * 4; for (let r = 0; r < R; r++) { for (let c = 0; c < C; c++) { const p = at(r + 1, c + 1), q = (r * C + c) * 3; buf[p] = X[q]; buf[p + 1] = X[q + 1]; buf[p + 2] = X[q + 2]; } for (let i = 0; i < 3; i++) { if (wrap) { buf[at(r + 1, 0) + i] = X[(r * C + C - 1) * 3 + i]; buf[at(r + 1, C + 1) + i] = X[r * C * 3 + i]; buf[at(r + 1, C + 2) + i] = X[(r * C + 1) * 3 + i]; } else { buf[at(r + 1, 0) + i] = 2 * X[r * C * 3 + i] - X[(r * C + 1) * 3 + i]; buf[at(r + 1, C + 1) + i] = 2 * X[(r * C + C - 1) * 3 + i] - X[(r * C + C - 2) * 3 + i]; } } } for (let c = 0; c < W_; c++) for (let i = 0; i < 3; i++) { buf[at(0, c) + i] = 2 * buf[at(1, c) + i] - buf[at(2, c) + i]; buf[at(R + 1, c) + i] = 2 * buf[at(R, c) + i] - buf[at(R - 1, c) + i]; } }); this.tex.needsUpdate = true; }
+  eval(k, u, v) { const { buf, w } = this, fu = Math.floor(u), fv = Math.floor(v), a = W(u - fu), b = W(v - fv), c = D(u - fu), d = D(v - fv), P = [0, 0, 0], U = [0, 0, 0], V = [0, 0, 0]; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const p = ((this.base[k] + fv + j) * w + fu + i) * 4; for (let q = 0; q < 3; q++) { const x = buf[p + q]; P[q] += x * a[i] * b[j]; U[q] += x * c[i] * b[j]; V[q] += x * a[i] * d[j]; } } return [P, U, V]; }
+  // 옷의 점마다 곡면 위의 자리(gu), 곡면에서 뜬 거리(go), 곡면 기준 법선(gn)을 잰다. which(i): 0 안치마, 1 겉치마, -1 치마 아님
+  bind(geo, which) {
+    this.pack(true); const p = geo.attributes.position, m = geo.attributes.normal, n = p.count, gu = new Float32Array(n * 3), go = new Float32Array(n * 3), gn = new Float32Array(n * 3), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = a => { const l = hypot(...a) || 1; return a.map(x => x / l); }, X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    for (let i = 0; i < n; i++) { const k = which(i); if (k < 0) continue; const s = k ? this.g.b : this.g.a, q = [p.getX(i), p.getY(i), p.getZ(i)], e = s.rest, C = s.C; let best = 9, j = 0; for (let r = 0; r < s.n; r++) { const d = (e[r * 3] - q[0]) ** 2 + (e[r * 3 + 1] - q[1]) ** 2 + (e[r * 3 + 2] - q[2]) ** 2; if (d < best) { best = d; j = r; } }
+      let u = j % C, v = (j / C) | 0, F; const umax = s.wrap ? C - .001 : C - 1.001, vmax = s.R - 1.001; u = min(umax, u); v = min(vmax, v);
+      for (let it = 0; it < 7; it++) { F = this.eval(k, u, v); if (it === 6) break; const r = q.map((x, a) => x - F[0][a]), uu = dot(F[1], F[1]), vv = dot(F[2], F[2]), uv = dot(F[1], F[2]), ru = dot(r, F[1]), rv = dot(r, F[2]), det = uu * vv - uv * uv || 1e-12; u += max(-1, min(1, (ru * vv - rv * uv) / det)); v += max(-1, min(1, (rv * uu - ru * uv) / det)); if (s.wrap) u = (u + C) % C; u = max(0, min(umax, u)); v = max(0, min(vmax, v)); }
+      const T = nrm(F[1]), N = nrm(X(F[2], F[1])), B = X(N, T), r = q.map((x, a) => x - F[0][a]), l = [m.getX(i), m.getY(i), m.getZ(i)]; gu.set([u, v, this.base[k]], i * 3); go.set([dot(r, T), dot(r, B), dot(r, N)], i * 3); gn.set([dot(l, T), dot(l, B), dot(l, N)], i * 3); }
+    geo.setAttribute('gu', new THREE.BufferAttribute(gu, 3)); geo.setAttribute('go', new THREE.BufferAttribute(go, 3)); geo.setAttribute('gn', new THREE.BufferAttribute(gn, 3));
+  }
+}

@@ -37,6 +37,7 @@ python3 -m http.server 8000
 - `src/byeokha.js` 벽하: 얼굴·은발·검 (`hero.js`를 물려받음)
 - `src/moonlight.js` 벽하의 의상 '달빛 망토'와 망토 천 계산, 숨·몸·소매의 부드러운 흔들림(모프)
 - `src/hongyeon.js` 홍연: 얼굴·옷·머리를 따로 만든 모델에 장죽·연기·눈 깜빡임을 더한 인물 (`hero.js`를 물려받음)
+- `src/garment.js` 홍연의 치마: 안치마와 겉치마를 실시간 천으로 계산 (다리와 바닥 충돌, 겹 순서), `src/drape.js` 계산한 천에 원래 옷의 무늬와 주름을 입혀 그리기. 격자는 `tools/hongyeon/skirt.py`가 모델에서 뽑음
 - `src/gait.js` 벽하의 달리기: 보통 달리기와 전력질주, 발이 땅에 닿는 높이에 맞춰 몸이 오르내림
 - `src/cloth.js` 옷감 도구: 가죽·모직·비단의 빛, 주름, 메시 자르기·잇기, 부츠
 - `src/beat.js` 타일라와 벽하가 함께 쓰는 공격 박자
