@@ -43,4 +43,6 @@ def weld(names):
     P = np.concatenate([PARTS[k][0] for k in names]); n = np.concatenate([PARTS[k][1] for k in names]).copy(); _, i = np.unique(np.round(P * 4e3).astype(int), axis=0, return_inverse=True); i = i.ravel(); a = np.zeros((i.max() + 1, 3)); np.add.at(a, i, n); m = a[i]; ok = (m * n).sum(1) > .3; n[ok] = (m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9))[ok]; o = 0
     for k in names: p = PARTS[k]; PARTS[k] = (p[0], n[o:o + len(p[0])], *p[2:]); o += len(p[0])
 weld(['front', 'back', 'coat'])
+# 원화처럼 하관을 길게: 그림 자리는 그대로 두고 코밑에서 턱끝까지 늘린 뒤 목에서 되돌린다
+p = PARTS['skin']; y_ = p[0][:, 1]; p[0][:, 1] = y_ - .0050 * ss(.754, .700, y_) * ss(.640, .690, y_)
 save(OUT + '/hongyeon.js', PARTS)
