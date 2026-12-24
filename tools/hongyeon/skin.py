@@ -84,7 +84,7 @@ al = (ss(-.8, .8, FY_ - tp) * ss(-.8, .8, bt_ - FY_) * ss(24.5, 26.5, dxp) * (1 
 cv2.imwrite(OUT + '/skin.webp', np.clip(T, 0, 255).astype('u1'), [cv2.IMWRITE_WEBP_QUALITY, 90])
 # 목과 가슴: 턱 안쪽까지 올라오는 관
 hy = .748; q_ = ss(.655, .675, YY); RN = RR * (1 - q_) + NK * q_; SN = AX + DR * RN[..., None]; SN = SN[YY[:, 0] < hy]; YN, AN = YY[YY[:, 0] < hy], AZ[YY[:, 0] < hy]; tuv = lambda a, y: np.stack([np.clip((a + 1.75) / 3.5, .001, .999), (.95 - y) / .51], -1).reshape(-1, 2)
-v, n, f = grid(SN, True); put('skin', v, n, tuv(AN, YN), shoulderw(v, trunkw(v)), f)
+v, n, f = grid(SN, True); put('skin', v, n, tuv(AN, np.minimum(YN, JLf(AN) - .003)), shoulderw(v, trunkw(v)), f)
 # 얼굴: 텍스처는 정면에서 비춘 것과 같은 자리를 읽는다
 def faceuv(V):
     a = np.arctan2(V[:, 0] - HX0, V[:, 2] - .135); y = V[:, 1]; b = a.copy()
