@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'); const [, , CH = '0', FROM = '0', TO = '99', GOD = '1', OUT = ''] = process.argv, LV = [1, 3, 5, 7, 9, 11, 13];
 const OWN = [['unhwi'], ['unhwi', 'gildong'], ['unhwi', 'gildong', 'yeonri', 'byeokha'], ['unhwi', 'gildong', 'byeokha', 'seorin', 'yeonri', 'taila'], ['unhwi', 'jeokbi', 'gangmu', 'seorin', 'gildong', 'byeokha', 'yeonri', 'taila'], ['unhwi', 'mukran', 'hongyeon', 'soso', 'jeokbi', 'gangmu', 'seorin', 'gildong', 'byeokha', 'yeonri', 'taila']];
 (async () => {
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1100, height: 620 } }); let err = 0;
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: OUT ? { width: 960, height: 540 } : { width: 200, height: 120 } }); let err = 0;
   p.on('pageerror', e => { if (err++ < 6) console.log('오류', e.message, (e.stack || '').slice(0, 500)); }); p.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && err++ < 6 && console.log('콘솔', m.text().slice(0, 300)));
   await p.addInitScript(([ch, i, own, lv]) => { if (sessionStorage.x) return; sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('ug.save', JSON.stringify({ v: 1, ch, step: i, best: ch, lv, own, party: own.slice(0, 2) })); }, [+CH, +FROM, OWN[+CH], LV[+CH]]);
   await p.goto(process.env.URL || 'http://localhost:8123/'); await p.waitForFunction(() => window.game && game.draw && !document.getElementById('go').disabled, undefined, { timeout: 60000 });
