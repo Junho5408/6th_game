@@ -59,7 +59,7 @@ const jangseung = red => { const c = red ? 0x8a4a34 : 0x7a6040, o = [Y('wood', .
 let kit;
 function* build(root, W) {
   const k = kit = new Kit(root, W, def), R = k.R; yield;
-  k.lights({ sun: 0xfff0c4, si: 3.7, sky: 0xc4e0d2, gnd: 0x6a7a40, hi: 1.55, fog: [.6, .7, .52], density: .0088 });
+  k.lights({ sun: 0xfff0c4, si: 3.7, sky: 0xc4e0d2, gnd: 0x6a7a40, hi: 1.55, fog: [.6, .7, .52], density: .0052 });
   k.dome(`vec3 skyCol(vec3 r){vec3 c=skyBase(r);float h=max(r.y,0.),s=max(dot(r,uSun),0.);vec2 q=r.xz/(h+.2);float n=fb(q*.8+uTime*.005),m=fb(q*2.1-uTime*.008+4.);float cl=smoothstep(.48,.8,n*.75+m*.4)*smoothstep(.04,.3,h);c=mix(c,mix(vec3(.55,.66,.64),vec3(1.,.97,.86),smoothstep(.3,.75,m)+s*.3),cl*.75);return c+vec3(1.,.93,.7)*smoothstep(.9985,.9994,s)*7.;}`);
   k.mats.paper = k.lam({ ao: 0, fOut: 'outgoingLight+=diffuseColor.rgb*.28;' }, { map: latticeTex(['#fff0cc', '#e8c890'], '#4a3424'), vertexColors: false });
   k.std(); const P = (l, x, z, ry = 0, dy = 0, s = 1) => k.add(l, x, k.hAt(x, z) + dy, z, ry, s);
@@ -128,6 +128,8 @@ function* build(root, W) {
   k.grass({ n: 42000, h: [.16, .36, .3], tip: `tip=mix(vec3(.26,.42,.1),vec3(.42,.52,.15),smoothstep(.4,.62,fb(vWp.xz*.09)));tip=mix(tip,vec3(.62,.6,.26),smoothstep(.7,.86,vR));`, trans: [1.2, 1.4, .5] });
   k.water({ y: -.52, shallow: [.2, .36, .25], deep: [.035, .16, .13], den: 1.5, light: .95, foam: [.75, .85, .8], sun: [1, .9, .6], flow: [-.5, .12], line: .16 });
   yield;
+  // 안개 위로 겹겹이 남는 산줄기 두 겹
+  for (const [n, d, h, r, hz] of [[24, [165, 205], [58, 84], [44, 70], [.5, .56]], [26, [270, 330], [118, 168], [66, 100], [.72, .78]]]) k.far({ n, d, h, r, haze: hz, y: -30, base: [8, 58], top: 0, segs: [24, 11], shape: (t, a, s) => pow(max(0, 1 - t * t), .62) * (.75 + fbm(cos(a) * 1.6 + s, sin(a) * 1.6 + t * 1.5, 4) * .8) + .003, col: `vec3 farCol(vec3 w,vec3 n,float v){return mix(vec3(.07,.15,.11),vec3(.2,.29,.17),fb(w.xy*.07));}` });
   k.far({ n: 44, d: [150, 360], h: [50, 150], r: [13, 27], arc: [0, PI * 2], top: 10, haze: [.5, .92], base: [24, 74], shape: (t, a, s) => (1.15 - .5 * t + (fbm(cos(a) * 1.4 + s, sin(a) * 1.4 + t * 2, 4) - .5) * .9) * Math.sqrt(max(.02, 1 - pow(max(0, t - .72) / .28, 2.6))), col: `vec3 farCol(vec3 w,vec3 n,float v){float r=fb(vec2(atan(w.x,w.z)*60.,w.y*.06))*.6+fb(w.xy*.12)*.5;vec3 k=mix(vec3(.12,.17,.13),vec3(.34,.38,.28),r);return mix(k,vec3(.1,.2,.07),smoothstep(.2,.62,n.y+r*.55));}` });
   k.rays([...[[1, 1, 68], [-4, 0, 60], [6, 1, 58], [-10, 0, 52], [2, 0, 46], [10, 1, 66], [-6, 1, 74]], ...[[22, 0, -8], [14, 1, -22], [24, 1, -24], [8, 1, -36], [-2, 1, -44]], ...[[-10, 2, -58], [-20, 2, -62], [-14, 2, -74], [-26, 2, -72], [-4, 2, -66], [-24, 2, -56]], ...[[-14, 0, 18], [8, 0, 8], [-4, 0, 2]]].map(p => [...p, 17 + R() * 8, 1.4 + R() * 2.2]), [1, .92, .55], .12);
   k.halo(.8); k.drift({ n: 170, size: [.09, .2], vel: [.5, -.5, .35], shape: 'if(abs(u.x)/.16+pow(abs(u.y)/.5,1.6)>1.)discard;', a: [.35, .5, .12], b: [.72, .75, .3] });
