@@ -6,7 +6,7 @@ import { V, sin, cos, PI, min, max, abs, pow, clamp, lerp, smooth } from './util
 /* h 골반 이동[좌우, 높이, 앞뒤] · hr 골반 회전[숙임, 돌림, 기울임] · s 척추 회전 합 · l 시선[돌림, 숙임, 갸웃]
  * R/L 손 · Rd 장죽 방향[az, el] · Rp/Lp 팔꿈치가 향하는 쪽 · Lw 왼손목[꺾임, 비틀기, 옆꺾임] · fr/fl 발[좌우, 앞뒤, 돌림, 들기, 뒤꿈치] · up 몸 전체 띄우기 · m 1이면 물부리가 입술에 닿게 손을 옮긴다 */
 const BASE = { h: [0, 0, 0], hr: [0, 0, 0], s: [0, 0, 0], l: [0, 0, 0], R: [-.5, -.7, .8], Rd: [-.4, .5], Rp: [-.7, -1, -.4], L: [.9, -.95, .9], Lp: [.7, -1, -.5], Lw: [-.15, 0, 0], fr: [-.10, .05, -.2, 0, 0], fl: [.11, -.06, .3, 0, 0], up: [0], m: [0] };
-const P = o => ({ ...BASE, ...o });
+export const P = o => ({ ...BASE, ...o });
 // 물부리를 입술에 대고 한 모금
 const sip = { m: [1], h: [.03, -.01, -.05], hr: [0, .15, .07], s: [-.10, -.05, -.10], l: [-.12, .10, -.10], R: [-.30, .19, .80], Rd: [-.80, -.12], Rp: [-1, -.9, .1], L: [.75, -.75, .72], Lp: [1, -.7, -.5], Lw: [-.5, 0, .1], fr: [-.12, .14, -.3, 0, 0], fl: [.10, -.08, .35, 0, 0] };
 const K = {
@@ -55,7 +55,7 @@ function stride(s, base) { // 달릴 때 팔: 장죽은 뒤로 눕혀 들고 왼
   if (!s.armed) { const e = smooth(.2, 1.5, s.speed), d = (n, v) => base[n].map((x, i) => lerp(x, v[i], e)); base = { ...base, h: d('h', [-.075, -.022, -.005]), hr: d('hr', [0, -.26, -.15]), s: d('s', [-.07, .12, .25]) }; } // 대기의 짝다리는 달릴 때 풀어, 겉치마가 다리에 걸리지 않게 한다
   const k = smooth(3.0, 5.0, s.speed), u = s.phase, c = cos(u - .25); return { ...base, R: [lerp(-1.25 - c * .50, -1.42 - c * .18, k), lerp(-.78, -.80, k) + sin(u * 2) * .03, lerp(.80, .92, k)], Rd: [lerp(-2.75, -2.38, k), lerp(.42, -.69, k) + sin(u * 2 - 1) * .05], Rp: [-1, -.2, -.6], L: [lerp(1.35 + c * 1.45, 2.02 + c * .62, k), lerp(-1.02 + .28 * c * c, -.55 + c * .12, k), lerp(.80 + c * .10, .92, k)], Lp: [.7, -.4, -1], Lw: [-.25 - k * .3, 0, .1] };
 }
-const mix = (a, b, k) => { const o = {}; for (const n in a) o[n] = a[n].map((x, i) => lerp(x, b[n][i], k)); return o; }, rest = (a, k = .6) => ({ ...mix(a, GUARD, k), fr: mix(a, GUARD, k * .5).fr, fl: mix(a, GUARD, k * .5).fl, h: [a.h[0] * .5, a.h[1] * .55, a.h[2] * .5] }); // 친 뒤 허리와 소매가 늦게 풀려 돌아오는 자세
+export const mix = (a, b, k) => { const o = {}; for (const n in a) o[n] = a[n].map((x, i) => lerp(x, b[n][i], k)); return o; }, rest = (a, k = .6) => ({ ...mix(a, GUARD, k), fr: mix(a, GUARD, k * .5).fr, fl: mix(a, GUARD, k * .5).fl, h: [a.h[0] * .5, a.h[1] * .55, a.h[2] * .5] }); // 친 뒤 허리와 소매가 늦게 풀려 돌아오는 자세
 export const PIPE_CLIPS = {
   a1: { dur: .95, cancel: .27, keys: [[0, K.a1w], [.05, K.a1w], [.13, K.a1h], [.30, K.a1e], [.46, K.a1e], [.95, rest(K.a1e)]], move: [.02, .16, 6.5], hits: [{ t: .09, mult: .9, range: 3, arc: 2.6, fx: { thin: 1, roll: .12, arc: 3.0 } }] },
   a2: { dur: .95, cancel: .28, keys: [[0, K.a2w], [.06, K.a2w], [.14, K.a2h], [.32, K.a2e], [.48, K.a2e], [.95, rest(K.a2e, .45)]], move: [.03, .17, 6.5], hits: [{ t: .1, mult: 1, range: 3, arc: 2.6, fx: { thin: 1, roll: .22, arc: 3.0, flip: 1 } }] },
@@ -75,8 +75,8 @@ const Y = V(0, 1, 0), X1 = V(1, 0, 0), Q = () => new THREE.Quaternion(), E = new
 const basis = (o, y, z, x) => { x.crossVectors(y, z).normalize(); z.crossVectors(x, y); return o.setFromRotationMatrix(M.makeBasis(x, y, z)); };
 
 export class PipeIK {
-  constructor(J, hipsY, hipZ) {
-    this.J = J; this.hy = hipsY; this.hz = hipZ; this.w = 0; this.wa = 0; this.c = null; this.t = 0; const len = n => J[n].position.length(); this.arm = [len('elR'), len('wrR')]; this.leg = [len('knR'), len('anR')]; this.F = {}; for (const n of ['hips', 'spine', 'chest', 'upper', 'neck', 'head', 'clR', 'shR', 'elR', 'wrR', 'clL', 'shL', 'elL', 'wrL', 'hpR', 'knR', 'anR', 'hpL', 'knL', 'anL']) this.F[n] = { p: V(), q: Q() };
+  constructor(J, hipsY, hipZ, o = {}) { // o: 다른 인물의 발 높이와 대기·달리기 자세
+    this.J = J; this.sole = o.sole ?? .098; this.stance = o.stance || stance; this.stride = o.stride || stride; this.idle = o.idle || IDLE; this.hy = hipsY; this.hz = hipZ; this.w = 0; this.wa = 0; this.c = null; this.t = 0; const len = n => J[n].position.length(); this.arm = [len('elR'), len('wrR')]; this.leg = [len('knR'), len('anR')]; this.F = {}; for (const n of ['hips', 'spine', 'chest', 'upper', 'neck', 'head', 'clR', 'shR', 'elR', 'wrR', 'clL', 'shL', 'elL', 'wrL', 'hpR', 'knR', 'anR', 'hpL', 'knL', 'anL']) this.F[n] = { p: V(), q: Q() };
     this.v = Array.from({ length: 12 }, () => V());
   }
   // 뼈 n의 회전을 정한다. world가 있으면 그 방향이 되도록, 없으면 제자리 회전. w만큼만 섞는다
@@ -85,7 +85,7 @@ export class PipeIK {
   update(s, dt) { // w: 몸통·다리, wa: 두 팔. 달릴 때는 팔만, 공중·회피·피격은 기본 동작에 맡긴다
     this.t += dt; const act = s.clip, gr = s.mode === 'ground', still = gr && s.speed < 1.1, body = act || still ? 1 : 0, arms = act || gr ? 1 : 0, go = (x, on, a, b) => on ? min(1, x + dt * a) : max(0, x - dt * b);
     this.w = go(this.w, body, act ? 14 : 5, 6); this.wa = go(this.wa, arms, act ? 14 : 6, 7); if (!this.w && !this.wa) { this.c = null; return; }
-    if (arms) { const T = act ? sample(act, s.clipT) : still ? stance(s, this.t, 0) : stride(s, this.c || IDLE), sp = act ? 30 : still ? 7.5 : 15; if (!this.c) this.c = T; else for (const n of KEYS) { const k = 1 - Math.exp(-sp * LAGS[n] * dt); this.c[n] = this.c[n].map((x, i) => { let y = T[n][i]; if (i === 0 && (n === 'R' || n === 'Rd' || n === 'L') && !act) y = x + Math.atan2(sin(y - x), cos(y - x)); return lerp(x, y, k); }); } }
+    if (arms) { const T = act ? sample(act, s.clipT) : still ? this.stance(s, this.t, 0) : this.stride(s, this.c || this.idle), sp = act ? 30 : still ? 7.5 : 15; if (!this.c) this.c = T; else for (const n of KEYS) { const k = 1 - Math.exp(-sp * LAGS[n] * dt); this.c[n] = this.c[n].map((x, i) => { let y = T[n][i]; if (i === 0 && (n === 'R' || n === 'Rd' || n === 'L') && !act) y = x + Math.atan2(sin(y - x), cos(y - x)); return lerp(x, y, k); }); } }
     // 발밑 땅 높이
     this.g = [0, 0]; if (s.ground && gr) { const a = s.yaw + (s.spin || 0), S = sin(a), C = cos(a); ['fr', 'fl'].forEach((f, i) => { const [x, z] = this.c[f]; this.g[i] = clamp(s.ground(s.pos.x + x * C + z * S, s.pos.z - x * S + z * C) - s.pos.y, -.18, .2) * (1 - min(1, this.c.up[0] * 6)); }); } this.gs = this.gs ? this.gs.map((x, i) => lerp(x, this.g[i], 1 - Math.exp(-14 * dt))) : this.g;
     this.solve(this.c);
@@ -94,7 +94,7 @@ export class PipeIK {
     const [, , , , , , , , , , t] = this.v; t.subVectors(B, A); let d = t.length(); const m = (L1 + L2) * .996; if (d > m) { B.copy(A).addScaledVector(t, m / d); d = m; } t.normalize(); const x = clamp((L1 * L1 - L2 * L2 + d * d) / (2 * d), -L1, L1), h = Math.sqrt(max(L1 * L1 - x * x, 1e-6)); K.copy(pole).addScaledVector(t, -pole.dot(t)).normalize().multiplyScalar(h).addScaledVector(t, x).add(A);
   }
   solve(c) {
-    const { J, F, v, w, wa, gs } = this; this.k = w; const [a, b, u, f, z, x, k, d, p, pl] = v, [L1, L2] = this.leg, SOLE = .098;
+    const { J, F, v, w, wa, gs } = this; this.k = w; const [a, b, u, f, z, x, k, d, p, pl] = v, [L1, L2] = this.leg, SOLE = this.sole;
     // 두 발이 모두 땅에 닿을 수 있는 높이까지 골반을 내린다
     eul(q2, ...c.hr); let y = c.h[1]; const foot = (s, o) => { const q = c['f' + s], h = q[4]; return o.set(q[0] + sin(q[2]) * .085 * (1 - cos(h)), SOLE + gs[s === 'r' ? 0 : 1] + q[3] + sin(h) * .115 - (1 - cos(h)) * .02 - this.hy, q[1] + cos(q[2]) * .085 * (1 - cos(h)) + this.hz); };
     for (const s of ['r', 'l']) { if (c['f' + s][3] > .03) continue; foot(s, a); b.copy(J['hp' + s.toUpperCase()].position).applyQuaternion(q2); const dx = b.x + c.h[0] - a.x, dz = b.z + c.h[2] + this.hz - a.z, m = Math.sqrt(max(.01, pow((L1 + L2) * .99, 2) - dx * dx - dz * dz)); y = min(y, a.y + m - b.y); } y = max(y, min(c.h[1], -.34));

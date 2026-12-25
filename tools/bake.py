@@ -2,6 +2,7 @@
 """VRoid(VRM 0.x) 캐릭터를 게임용 경량 데이터로 변환한다.
 사용법: python3 tools/bake.py 원본.vrm model            (운휘)
         python3 tools/bake.py 원본.vrm model/gildong gildong  (홍길동)
+        python3 tools/bake.py 원본.vrm model/mukran mukran    (묵란)
  - 얼굴/머리/손/몸을 꺼내고 원래 옷은 버린다. 몸 표면을 부풀려 도포 몸판과 바지·장화를 만든다.
  - 성인 검사 비율로 조정(다리 길게, 머리 작게)하고 앞머리를 가운데서 갈라 넘긴다.
 필요: numpy, pillow"""
@@ -13,6 +14,7 @@ src, out, who = sys.argv[1], sys.argv[2].rstrip('/'), (sys.argv[3:] or ['heroine
 CFG = {  # 비율과 눈동자 색(위 테두리, 위, 아래, 무늬, 반사광, 동공 빛)
     'heroine': dict(scale=.995, leg=1.08, head=.93, comb=True, iris=[(34, 36, 92), (52, 104, 214), (128, 214, 255), (214, 246, 255), (176, 150, 255), (70, 96, 190)]),
     'gildong': dict(scale=1.0, leg=1.1, head=.9, comb=False, iris=[(40, 24, 22), (122, 66, 26), (232, 168, 74), (255, 226, 160), (255, 190, 120), (120, 70, 40)]),
+    'mukran': dict(scale=1.02, leg=1.13, head=.885, comb=True, iris=[(16, 30, 38), (30, 78, 88), (112, 178, 176), (206, 236, 230), (150, 210, 214), (46, 92, 98)]),
 }[who]
 SCALE, LEG, HEAD, COMB = CFG['scale'], CFG['leg'], CFG['head'], CFG['comb']
 b = open(src, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]
@@ -74,14 +76,26 @@ face, body, hair = g['meshes']; tri = lambda q: acc(q['indices']).astype(int).re
 mname = lambda q: g['materials'][q['material']]['name']; parts = {}
 
 # ---- 얼굴 ----
+def mature(P):
+    """학생 같은 얼굴을 어른 얼굴로: 눈을 가늘고 길게 뽑아 눈꼬리를 올리고, 하관을 길고 갸름하게, 볼살을 뺀다"""
+    ss = lambda a, b2, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b2 - a), 0, 1)); o = P.copy(); q = P - new[names.index('head')]; x, y, z = q.T; ax, sg = abs(x), np.sign(x); fr = ss(.0, .05, z)
+    ex, ey = EYE; u = (ax - ex) / .030; v = (y - ey) / .024; w = np.exp(-(np.maximum(abs(u) - .75, 0) ** 2) * 6 - (np.maximum(abs(v) - .8, 0) ** 2) * 3) * fr
+    dy = (y - ey); ny = ey + dy * np.where(dy > 0, .85, .88) + .0062 * np.clip(u, -1.2, 1.5) - .0012; nx = ex + (ax - ex) * 1.15 + .0012
+    y2 = y + (ny - y) * w; x2 = ax + (nx - ax) * w
+    lo = ss(ey - .012, ey - .075, y); y2 = y2 - .0085 * lo * fr; ch = ss(ey - .02, ey - .055, y) * ss(.018, .055, ax); x2 = x2 * (1 - .030 * ch); z2 = z - .003 * ch * fr
+    ear = (1 - ss(.012, .030, z)) * ss(ey - .075, ey - .055, y) * (1 - ss(ey + .035, ey + .055, y)); lim = .068; x2 = np.where(x2 > lim, x2 - (x2 - lim) * .55 * ear, x2)  # 귀는 머리 쪽으로 눕힌다
+    o[:, 0], o[:, 1], o[:, 2] = x2 * sg, y2, z2; o += new[names.index('head')]; return o
+EYE = [0, 0]
 fd = skin(face); hp = new[names.index('head')]; T = face['primitives'][0]['targets']
 TN = (face['primitives'][0].get('extras') or face.get('extras'))['targetNames']
 KEEP = {k: next(i for i, x in enumerate(TN) if x.endswith('Fcl_' + v)) for k, v in {'browAngry': 'BRW_Angry', 'browSad': 'BRW_Sorrow', 'eyeAngry': 'EYE_Angry', 'close': 'EYE_Close', 'smile': 'MTH_Fun', 'frown': 'MTH_Angry', 'mouthA': 'MTH_A', 'mouthE': 'MTH_E'}.items()}
 D = {k: acc(T[i]['POSITION']) * F * M[names.index('head')] for k, i in KEEP.items()}
+_i = np.unique(np.concatenate([tri(q) for q in face['primitives'] if 'EyeIris' in mname(q)])); _q = fd['P'][_i] - hp; EYE[:] = [abs(_q[:, 0]).mean(), (_q[:, 1].min() + _q[:, 1].max()) / 2]
 for key, m in {'mouth': 'FaceMouth', 'white': 'EyeWhite', 'iris': 'EyeIris', 'skin': '_Face_00_SKIN', 'line': 'FaceEyeline', 'lash': 'FaceEyelash', 'brow': 'FaceBrow', 'spark': 'EyeHighlight'}.items():
     t = np.concatenate([tri(q) for q in face['primitives'] if m in mname(q)]); v = np.unique(t); p = pick(fd, t); p['D'] = {k: x[v] for k, x in D.items()}
     if key == 'skin':  # 코 그림자 얼룩을 막기 위해 매끈한 법선과 섞음
         c = hp + np.array([0, .065, .0]); e = (p['P'] - c) * np.array([1.15, .5, 1.]); e /= np.linalg.norm(e, axis=1, keepdims=True); f = np.clip((p['P'][:, 2:3] - hp[2]) / .05, 0, 1) * .8; p['N'] = p['N'] * (1 - f) + e * f
+    if who == 'mukran': q = mature(p['P']); p['D'] = {k: mature(p['P'] + x) - q for k, x in p['D'].items()}; p['P'] = q
     parts['f_' + key] = p
 
 # ---- 머리카락 ----
@@ -196,8 +210,8 @@ def makeup(a):  # 눈꼬리 붉은 화장, 볼, 입술
     def dab(pts, col, al, blur):
         nonlocal a; m = Image.new('L', a.size); ImageDraw.Draw(m).polygon([(x * s, y * s) for x, y in pts], fill=int(255 * al)); a = Image.composite(Image.new('RGB', a.size, col), a, m.filter(ImageFilter.GaussianBlur(blur * s)))
     for f in (lambda x: x, lambda x: 1 - x):
-        el = lambda cx, cy, rx, ry: [(f(cx + rx * math.cos(k / 16 * 2 * math.pi)), cy + ry * math.sin(k / 16 * 2 * math.pi)) for k in range(16)]
-        dab([(f(x), y) for x, y in ((.33, .508), (.26, .505), (.195, .472), (.222, .535), (.262, .575), (.30, .582))], (208, 40, 52), .85, .008); dab(el(.335, .507, .06, .014), (214, 92, 88), .34, .009); dab(el(.315, .672, .055, .026), (246, 132, 124), .26, .02)
+        (c1, c2, c3) = ((92, 40, 74), (150, 92, 128), (244, 158, 150)) if who == 'mukran' else ((208, 40, 52), (214, 92, 88), (246, 132, 124)); el = lambda cx, cy, rx, ry: [(f(cx + rx * math.cos(k / 16 * 2 * math.pi)), cy + ry * math.sin(k / 16 * 2 * math.pi)) for k in range(16)]
+        dab([(f(x), y) for x, y in ((.33, .508), (.26, .505), (.195, .472), (.222, .535), (.262, .575), (.30, .582))], c1, .70 if who == 'mukran' else .85, .008); dab(el(.335, .507, .06, .014), c2, .34, .009); dab(el(.315, .672, .055, .026), c3, .26, .02)
     dab([(.462, .757), (.485, .7475), (.5, .751), (.515, .7475), (.538, .757), (.52, .7685), (.5, .7725), (.48, .7685)], (206, 66, 76), .6, .0028); return a
 def bare(a):  # 쓰는 부분(목·손)만 남기고 나머지는 단색
     q = np.asarray(a).copy(); mask = np.zeros(q.shape[:2], bool); u = parts['skin']['U'][parts['skin']['I']] * q.shape[0]
