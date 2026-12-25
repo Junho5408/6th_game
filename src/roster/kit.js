@@ -175,6 +175,14 @@ export const tail = (H, scene, c, l, w, mat, th = 0) => { const sw = new Sweep(3
 export function hang(H, c) { const over = H.over ||= [0, 1].map(() => ({ a: V(), b: V(), r: .125 })), step = c.step; c.step = (h, t, caps, wind) => { over.forEach((o, i) => { const l = H.caps.legs[i * 2]; o.a.copy(l.a); o.b.copy(l.b); }); step.call(c, h, t, [...caps, ...over], wind); }; H.chains.push(c); return c; } // 허벅지 바깥에 늘어지는 것
 
 /* ================= 소매·토시·소품 ================= */
+// 반장갑: 손 살갗을 그대로 부풀려 손목부터 손가락 첫 마디까지 덮는다. 손가락과 함께 굽는다
+export function glove(H, color, { from = .090, tip = .016, puff = .0016 } = {}) {
+  const R = H.mdl.REST, W = H.AT.wrL.x, K = R.Index0L.x + tip, A = R.Thumb1L, D = R.Thumb2L.clone().sub(A).normalize(), th = (x, z) => (x - A.x) * D.x + (z - A.z) * D.z, zi = R.Index0L.z + .010;
+  const g = cut(H.mdl.geometry('skin'), (x, y, z) => { x = Math.abs(x); return x < W - from || (z > zi && th(x, z) > .010) || (z <= zi + .012 && x > K + .002); }), p = g.attributes.position, n = g.attributes.normal; g.setAttribute('aO', new THREE.BufferAttribute(Float32Array.from(p.array), 3)); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * puff, p.getY(i) + n.getY(i) * puff, p.getZ(i) + n.getZ(i) * puff);
+  H.M.glove = H.mk({ ...REST3, side: THREE.FrontSide, fColor: `{float x=abs(vR.x),t=(x-${f3(A.x)})*${f3(D.x)}+(vR.z-${f3(A.z)})*${f3(D.z)},e=vR.z>${f3(zi)}&&x<${f3(R.Index1L.x + .03)}&&t>-.03?-t:${f3(K)}-x;if(e<0.)discard;${color}diffuseColor.rgb=mix(diffuseColor.rgb,tr*.9,step(e,.0022));}`, fOut: leatherO('vec2(vR.x+vR.y,vR.z)*3.', .4) }); H.bodyR.add(g, H.M.glove, true, true);
+}
+// 머리에서 늘어진 가닥이 얼굴 앞으로 못 나오게 옆(x)과 앞(z)을 막는다
+export function veil(H, c, x, z) { const h = H.J.head, step = c.step, sg = Math.sign(x), v = V(); c.step = (dt, t, caps, w) => { step.call(c, dt, t, caps, w); for (let i = 1; i < c.p.length; i++) { h.worldToLocal(v.copy(c.p[i])); if (v.y < -.17) continue; const a = v.z > z, b = v.z > -.05 && v.x * sg < x * sg; if (a) v.z = z; if (b) v.x = x; if (a || b) c.p[i].copy(h.localToWorld(v)); } }; return c; }
 export const wrapY = AT => -(AT.wrL.x - AT.elL.x); // 팔꿈치에서 손목까지
 export function brace(H, S, mat, trim, prof, rings = []) { const el = H.J['el' + S], y = wrapY(H.AT) + .008; mesh(lathe(prof.map(([r, d]) => [r, y + d]), 1.08, 32), mat, el); for (const [d, r, t] of rings) { const g = new THREE.TorusGeometry(r, t, 8, 36).rotateX(PI / 2); g.scale(1, 1, 1.08); mesh(g, trim, el, [0, y + d, 0]); } return y; }
 export function wide(H, S, dt, { from = -.045, r = [.036, .048, .018], h = .24, h0 = .38, wrist = .010, swingK = .08 } = {}) { // 넓은 소매 한쪽을 이번 프레임의 팔에 맞춘다
