@@ -19,4 +19,13 @@ export const ROSTER = [
       { id: 'yeomhwa', name: '염화갑', hanja: '炎華甲', stars: 5, hp: 520, def: 72, speed: 1, desc: '진홍 비단 위에 금 비늘을 엮은 두령의 옷.', passive: '단단하고 화려하다', robe: 0x661a22, inner: 0x1c181c, trim: 0xc8a566, sash: 0x7c2622, pants: 0x181316, leather: 0x2a1c1c, hem: 0xff6a24, hem2: 0xc01818 },
       { id: 'heuksa', name: '흑사의', hanja: '黑沙衣', stars: 4, hp: 320, def: 40, speed: 1.08, desc: '밤 사막을 건널 때 입는 검은 옷. 안감만 붉다.', passive: '이동 속도 +8%', robe: 0x2a2630, inner: 0x4a1620, trim: 0xb9b2a6, sash: 0x8e2030, pants: 0x1a171c, leather: 0x3a2c2a, hem: 0xf0b040, hem2: 0xb06020 },
     ], load: () => mod(import('./jeokbi.js')) },
+  { id: 'yeonri', name: '연리', hanja: '連理', title: '대숲의 궁수', desc: '사람보다 오래 산 대숲의 지기. 활은 아직 살아 있어서 봄이면 잎이 돋는다.', e: '추풍시', q: ['만엽우', '萬葉雨'], icon: '連', face: { hair: '#a3b083', robe: '#4c6a3c', trim: '#c9b070' },
+    weapons: [
+      { id: 'saengmok', icon: 'bow', name: '생목궁', hanja: '生木弓', stars: 5, atk: 98, cr: .20, cd: .20, desc: '뿌리를 떠나서도 자라는 가지로 휜 활.', passive: '치명타에 능하다', core: 0xf6ffe0, mid: 0x7ed24a, edge: 0x2a8a4a, blade: 0xe4f0d0, wood: 0x7a5a3a },
+      { id: 'heukjuk', icon: 'bow', name: '흑죽궁', hanja: '黑竹弓', stars: 4, atk: 88, cr: .10, cd: .10, regen: .3, desc: '검은 대나무를 불에 그을려 당긴 활.', passive: '타격 시 기력 회복', core: 0xf0fff8, mid: 0x4ac8a0, edge: 0x1f6a7a, blade: 0xd8e8e4, wood: 0x33302e },
+    ],
+    armors: [
+      { id: 'jukyeop', name: '죽엽의', hanja: '竹葉衣', stars: 5, hp: 340, def: 42, speed: 1.08, desc: '댓잎을 본뜬 자락이 숲에 섞인다.', passive: '이동 속도 +8%', robe: 0x3a5230, inner: 0xd8d2bc, trim: 0xb9a468, sash: 0x5a6e42, pants: 0x39402e, leather: 0x5a3e2a, hem: 0x7ed24a, hem2: 0x2a8a4a },
+      { id: 'danpung', name: '단풍의', hanja: '丹楓衣', stars: 4, hp: 260, def: 48, speed: 1.02, desc: '가을 숲에서 입는 사냥옷.', passive: '방어가 높다', robe: 0x7a4422, inner: 0xd6c8a8, trim: 0xc09a58, sash: 0x8a6a34, pants: 0x3a3028, leather: 0x3e2c22, hem: 0xf0a040, hem2: 0xb05020 },
+    ], load: () => mod(import('./yeonri.js')) },
 ];
