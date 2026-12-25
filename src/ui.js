@@ -57,7 +57,7 @@ export class UI {
     let boss = null;
     for (const e of g.enemies) {
       if (e.elite) { if (!e.dead && (e.state !== 'idle' || g.dir?.st.boss === e)) boss = e; continue; } let b = this.bars.get(e); if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<span></span><u><i></i></u>'; b.firstChild.textContent = e.name; n.float.append(b); this.bars.set(e, b); }
-      const d = e.pos.distanceTo(H.pos), q = !e.dead && d < 18 && this.project(e.pos.clone().setY(e.pos.y + 2.15), cam, w, h); b.style.display = q ? '' : 'none'; if (q) { b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; sx(b.querySelector('i'), e.hp / e.maxHp); }
+      const d = e.pos.distanceTo(H.pos), q = !e.dead && !e.hidden && !g.stage && d < 18 && this.project(e.pos.clone().setY(e.pos.y + (e.barY || 2.15)), cam, w, h); b.style.display = q ? '' : 'none'; if (q) { b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; sx(b.querySelector('i'), e.hp / e.maxHp); }
     }
     for (const [e, b] of this.bars) if (!g.enemies.includes(e)) { b.remove(); this.bars.delete(e); }
     n.boss.hidden = !boss || g.stage; if (boss) { sx(n.bh, boss.hp / boss.maxHp); sx(n.bp, boss.broken > 0 ? 1 : boss.poise / boss.maxPoise); n.bp.classList.toggle('br', boss.broken > 0); if (n.bname.textContent !== boss.name) n.bname.textContent = boss.name; }
