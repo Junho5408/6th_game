@@ -52,7 +52,7 @@ export const STYLE = {
 };
 export class Duelist extends Foe {
   constructor(scene, type, x, z, lv, spec) { // spec: { Model, gear:[무기, 옷], style, tune, scale }
-    Duelist.next = spec; const st = spec.style; super(scene, type, x, z, lv, { scale: spec.scale || 1, names: [], idle: () => ({}), attacks: [], walk: 1.7, run: st.run || 4.4, back: 2, strafe: 1.5, orbit: st.orbit, reach: st.reach, leash: 14, sight: 14, cd: [.65, .8], accel: 8, turn: 1.1, dieT: 2.6, dieAt: 1.2, heavy: .25, phases: true, phaseT: 2.1, rate2: 1.12, headY: 1.55, moveAI: duelAI, onPhase: f => { f.mem.b = 0; }, phaseTick: st.phaseTick || rise, onCalm: f => { f.model.ph2 = 0; st.calm?.(f); }, dispose: f => f.free(), reset: f => { f.dashT = 0; } });
+    Duelist.next = spec; const st = spec.style; super(scene, type, x, z, lv, { scale: spec.scale || 1, names: [], idle: () => ({}), attacks: [], walk: 1.7, run: st.run || 4.4, back: 2, strafe: 1.5, orbit: st.orbit, reach: st.reach, leash: 14, sight: 14, cd: [.65, .8], accel: 8, turn: 1.1, dieT: 2.6, dieAt: 1.2, heavy: .25, phases: true, phaseT: 2.1, rate2: 1.12, headY: 1.55, moveAI: duelAI, onPhase: f => { f.mem.b = 0; }, phaseTick: st.phaseTick || rise, onCalm: f => { f.model.ph2 = 0; st.calm?.(f); }, dispose: f => f.free(), reset: f => { f.dashT = 0; if (f.model) { f.model.ph2 = 0; st.calm?.(f); } } });
     this.spec = spec; this.def.attacks = st.set(this.C);
   }
   build() {

@@ -105,7 +105,7 @@ export class Foe {
   /* ---------- 자세 ---------- */
   pose(G) { // 지금 상태의 목표 자세와 따라붙는 빠르기
     const D = this.def, base = D.idle(this, this.t); base.fR ||= D.stR || [-.13, 0, -.1]; base.fL ||= D.stL || [.13, 0, .12];
-    if (this.dead) return [sample(D.die || DEAD, this.deadT, base, this.names), 16]; if (this.broken > 0) { const o = { ...base, ...(D.broke || BROKE) }; o.spine = [o.spine[0] + sin(this.t * 2.2) * .06, sin(this.t * 1.3) * .1, sin(this.t * 1.7) * .08]; return [o, 9]; }
+    if (this.dead) return [sample(D.die || DEAD, this.deadT, base, this.names), 16]; if (this.broken > 0) { const o = { ...base, ...(D.broke || BROKE) }; const w = o.spine ? 'spine' : 'rot', q = o[w] || Z3; o[w] = [q[0] + sin(this.t * 2.2) * .06, q[1] + sin(this.t * 1.3) * .1, q[2] + sin(this.t * 1.7) * .08]; return [o, 9]; }
     if (this.stagger > 0) return [{ ...base, ...(D.hurt || HURT) }, 22]; if (this.state === 'phase') return [sample(D.phaseKeys, this.at, base, this.names), 12]; if (this.A) return [sample(this.A.keys, this.at, base, this.names), this.state === 'strike' || this.state === 'shoot' ? 40 : 20]; return [base, 12];
   }
   anim(dt, G) {
