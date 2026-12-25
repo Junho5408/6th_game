@@ -18,6 +18,7 @@ import { director } from './director.js';
 import { music } from './music.js';
 import { UI } from './ui.js';
 import { CHAPTERS } from './story.js';
+import { NPC } from './npc.js';
 import { sfx, startAudio, toggleMute, audio, setVol } from './audio.js';
 const { buildWorld, groundAt, pathX, colliders, SUN, sunView } = WORLD, { Enemy, RED } = FOE;
 const AREA0 = { id: 'danpung', name: '단풍숲 운검문', hanja: '丹楓林', spawn: [pathX(41), 41, PI], arena: [0, 0, 13], camps: [[pathX(33), 33], [pathX(17), 17], [0, 9], [0, -4]], npc: [[pathX(39), 39, 0], [pathX(26), 26, 0], [0, 4, 0]], chests: [], limit: 64 }, areaOf = id => WORLD.AREAS?.[id] || { ...AREA0, id };
@@ -31,7 +32,7 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 90
 const save = k => { try { return localStorage.getItem(k); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 // 인물: 고른 사람만 바로 만들고, 나머지는 처음 부를 때 만든다
 const models = {}, BUILTIN = { unhwi: async () => Hero, gildong: async () => (await import('./gildong.js')).Gildong, taila: async () => (await import('./taila.js')).Taila, byeokha: async () => (await import('./byeokha.js')).Byeokha, hongyeon: async () => (await import('./hongyeon.js')).Hongyeon, mukran: async () => (await import('./mukran.js')).Mukran },
-  makeModel = async id => models[id] ||= new (await (BUILTIN[id] || CHARS.find(c => c.id === id).load)())(scene);
+  makeModel = async id => models[id] ||= new (await (BUILTIN[id] || (CHARS.find(c => c.id === id) || NPC[id]).load)())(scene);
 load(); let area = areaOf(save('ug.area') || 'danpung'); W = buildWorld(scene, area.id);
 let char = CHARS.find(c => c.id === save('ug.c')) || CHARS[0], model = await makeModel(char.id).catch(e => { console.error(e); char = CHARS[0]; return makeModel(char.id); });
 
@@ -59,7 +60,7 @@ const hero = { pos: V(0, 0, 41), vel: V(), vy: 0, yaw: PI, hp: 1, stam: 100, ene
 const HOME = V(); const home = () => { const [x, z, y = PI] = area.spawn; HOME.set(x, groundAt(x, z), z); hero.pos.copy(HOME); hero.yaw = y; }; home();
 const G = window.game = { aud: audio, ground: groundAt, hero, scene, time: 0, enemies: [], lock: null, camYaw: PI, camPitch: .2, dist: 5.2, started: false, panel: false, stop: 0, slow: 0, shake: 0, kick: 0, feel: 1, kills: 0, bossK: 0, hits: 0, hitT: 0, shots: [], burst: null, area: area.id, areaInfo: area, party: [], swapCd: 0, ps: {} };
 const ui = new UI(G), slot = (t, c = char) => 'ug.' + t + (c === CHARS[0] ? '' : '.' + c.id);
-const pick = (c, t, A) => { const k = S.gear[c.id]?.[t] ?? 0; return A[owned(c, t, k) ? k : 0] || A[0]; }, gearOf = id => { const c = CHARS.find(c => c.id === id); return [pick(c, 'w', c.weapons), pick(c, 'a', c.armors)]; };
+const pick = (c, t, A) => { const k = S.gear[c.id]?.[t] ?? 0; return A[owned(c, t, k) ? k : 0] || A[0]; }, gearOf = id => { const c = CHARS.find(c => c.id === id); if (!c) return NPC[id].gear || []; return [pick(c, 'w', c.weapons), pick(c, 'a', c.armors)]; };
 function loadGear() { G.char = char; G.model = model; [G.weapon, G.armor] = gearOf(char.id); G.hat = !!char.hat && save(slot('hat')) === '1'; model.wearHat?.(G.hat); } loadGear();
 const statsOf = (w, a) => { const o = computeStats(w, a), g = grow(S.lv); o.atk = Math.round((o.atk - w.atk + w.atk * upMul(w)) * g); o.hp = Math.round((o.hp - a.hp + a.hp * upMul(a)) * g); o.def = Math.round(o.def - a.def + a.def * upMul(a)); return o; }; G.statsOf = statsOf;
 function applyGear() { const o = G.stats; G.prevStats = o; G.stats = statsOf(G.weapon, G.armor); hero.hp = o ? min(1, hero.hp / o.hp) * G.stats.hp : G.stats.hp; model.setGear(G.weapon, G.armor); fx.setPalette(G.weapon); ui.gear(); }
@@ -296,7 +297,7 @@ async function travel(id, at) {
 function put(at) { if (!at) home(); else { const [x, z] = dir.spot(at); hero.pos.set(x, groundAt(x, z), z); } hero.vel.set(0, 0, 0); G.camYaw = hero.yaw; G.camPitch = .16; model.root.position.copy(hero.pos); model.resetPhysics(); look.copy(hero.pos).setY(hero.pos.y + 1.38); }
 const heal = (k, all) => { hero.hp = min(G.stats.hp, hero.hp + G.stats.hp * k); for (const c of G.party) if (c !== char) { const p = stateOf(c.id); p.hp = min(1, max(p.hp, 0) + k); } };
 const revive = () => { hero.dead = false; hero.hp = G.stats.hp; hero.stam = 100; hero.inv = 1.5; hero.hurtT = 0; for (const k in G.ps) G.ps[k].hp = 1; };
-const dir = director({ G, scene, hero, fx, ui, api: { travel, fade, put, heal, revive, foe, RED, gearOf, model: makeModel, setChar: id => G.setChar(id), party: setParty, relock: lockPtr, leash: (p, r) => G.leash = [...p, r], levelUp: () => { const r = hero.hp / G.stats.hp; applyGear(); hero.hp = G.stats.hp * min(1, r + .3); }, ending } }); G.dir = dir;
+const dir = director({ G, scene, hero, fx, ui, api: { travel, fade, put, heal, revive, foe, RED, gearOf, model: makeModel, preload: t => FOE.preloadFoe?.(t), setChar: id => G.setChar(id), party: setParty, relock: lockPtr, leash: (p, r) => G.leash = [...p, r], levelUp: () => { const r = hero.hp / G.stats.hp; applyGear(); hero.hp = G.stats.hp * min(1, r + .3); }, ending } }); G.dir = dir;
 if (FOE.makeFoeAsync) import('./threat.js').then(m => G.threat = m.threat({ G, hero, fx, sfx, groundAt, scene }));
 dir.free = async (id = G.area) => { ui.chapter({ no: S.free ? '연습장' : '자유 유람', name: areaOf(id).name }); ui.goal(S.free ? '모든 인물과 장비를 써 볼 수 있습니다' : '지도(C)에서 지역과 비경을 고릅니다', ''); dir.st.step = null; dir.st.pend = false; dir.st.trial = null; dir.st.k = null; dir.unmark(); dir.dropAll(); await travel(id); dir.st.lv = S.lv; dir.chests(); if (S.free) { await practice(); if (G.enemies.length > 5) dir.clearFoes(), await practice(); } };
 G.goto = async (ch, what) => { setPanel(false); if (what === 'trial') return dir.trial(CHAPTERS[ch].area); if (S.free) return dir.free(CHAPTERS[ch].area); if (ch === S.ch) return dir.begin(ch, S.step); dir.begin(ch, 0, true); };

@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { V, sin, cos, PI, max, min, abs, clamp, lerp, damp, smooth, atan2, hypot, angDiff, toon, mesh, lathe } from './util.js';
 import { CHARS } from './data.js';
 import { CHAPTERS, SPEAK, HINT } from './story.js';
+import { NPC } from './npc.js';
 import { S, save, gainExp, treasure } from './save.js';
 import { groundAt, colliders } from './world.js';
 import { sfx } from './audio.js';
 import { music } from './music.js';
 
-const $ = id => document.getElementById(id), who = id => CHARS.find(c => c.id === id), glow = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+const $ = id => document.getElementById(id), who = id => CHARS.find(c => c.id === id) || NPC[id], glow = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
 const beamMat = c => { const m = glow(c); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying float vy;void main() {vy=uv.y;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vy;void main() {').replace('#include <opaque_fragment>', 'diffuseColor.a*=pow(1.-vy,2.2)*smoothstep(0.,.04,vy);\n#include <opaque_fragment>'); }; return m; };
 export function director({ G, scene, hero, fx, ui, api }) {
   const st = { gap: 0, ch: 0, i: 0, step: null, run: null, t: 0, busy: false, trial: null }, actors = [], things = [], P = V(), Q = V(), D = {};
@@ -83,7 +84,7 @@ export function director({ G, scene, hero, fx, ui, api }) {
     end: { enter() { S.end = true; save(); api.ending(); }, update() { } },
   };
   const kind = s => ['say', 'fight', 'find', 'boss', 'join', 'end', 'go'].find(k => k in s);
-  D.begin = async (ch, i = 0, replay = false) => { Object.assign(st, { gap: 0, ch, i, replay, trial: null, step: null, busy: true, lv: CHAPTERS[ch].lv }); D.lastCamp = 0; unmark(); [...things].forEach(drop); await api.travel(CHAPTERS[ch].area, i ? place(ch, i) : null); chests(); st.busy = false; ui.chapter(CHAPTERS[ch]); if (i === 0) { ui.card(CHAPTERS[ch].no, CHAPTERS[ch].name, A().name, 4); st.gap = 2.2; } st.pend = true; };
+  D.begin = async (ch, i = 0, replay = false) => { Object.assign(st, { gap: 0, ch, i, replay, trial: null, step: null, busy: true, lv: CHAPTERS[ch].lv }); D.lastCamp = 0; unmark(); [...things].forEach(drop); await api.travel(CHAPTERS[ch].area, i ? place(ch, i) : null); chests(); for (const q of CHAPTERS[ch].steps.slice(i)) if (q.boss) api.preload(q.boss); st.busy = false; ui.chapter(CHAPTERS[ch]); if (i === 0) { ui.card(CHAPTERS[ch].no, CHAPTERS[ch].name, A().name, 4); st.gap = 2.2; } st.pend = true; };
   const place = (ch, i) => { for (let k = i - 1; k >= 0; k--) { const s = CHAPTERS[ch].steps[k], at = s.go || s.at; if (/^camp|^npc/.test(at || '')) { const m = /(\d)/.exec(at); if (at[0] === 'c') D.lastCamp = +m[1]; return at; } } return null; };
   function enter() { const s = CHAPTERS[st.ch].steps[st.i]; Object.assign(st, { step: s, k: kind(s), t: 0, gap: 0, w: -1, done: false, end: 0, half: false, phase: 0, pend: false }); if (/^camp/.test(s.at || s.go || '')) D.lastCamp = +/(\d)/.exec(s.at || s.go)[1]; if (!st.replay && !S.free) { S.ch = st.ch; S.step = st.i; S.best = max(S.best, st.ch); save(); } ui.goal(s.goal || '', ''); if (s.hint) ui.hint(HINT[s.hint][touch ? 1 : 0]); st.busy = true; Promise.resolve(T[st.k].enter(s)).then(() => st.busy = false); }
   D.advance = () => { unmark(); st.retry = false; heal(.35); music.mood('calm'); if (st.seal && st.k === 'say') { sfx('chest'); fx.burst(st.seal.g.position.clone().setY(st.seal.g.position.y + 1.6), 80, 5, { g: -1 }); drop(st.seal); st.seal = null; ui.card('봉인석', CHAPTERS[st.ch].seal, `모은 봉인석 ${min(5, st.ch + 1)} / 5`, 3); } st.i++; if (st.i >= CHAPTERS[st.ch].steps.length) return chapterEnd(); st.step = null; st.pend = true; st.gap = .6; };

@@ -250,7 +250,7 @@ export const CHAPTERS = [
         ['unhwi', '운검문 제칠대 제자 백야. 제 사백님이에요. 집에 가요. 차가 식기 전에.', 'smile'],
         ['heukya', '…두 잔이었지. 그 애는 늘 두 잔을 우렸어.', 'smile'],
         ['sys', '안개가 걷혔다. 잊힌 이름들이 하나씩 제 목소리로 자기를 불렀다.'],
-      ], at: 'here' },
+      ], with: ['baegun', 'heukya'], at: 'arena' },
       { end: 1 },
     ],
   },

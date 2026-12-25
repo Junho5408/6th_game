@@ -1,4 +1,4 @@
-// 이야기를 혼자 진행해 보는 시험꾼: node tools/review/play.js <장 0~5> [시작 단계] [끝 단계] [무적 0/1] [저장 폴더]
+// 이야기를 혼자 진행해 보는 시험꾼: node tools/review/play.js <장 0~5> [시작 단계] [끝 단계] [0 그대로, 1 무적, 2 무적에 공격 10배] [저장 폴더]
 // 걷기·싸움은 실제 입력으로 한다. 멈추면 어디서 막혔는지 적는다.
 const { chromium } = require('playwright'); const [, , CH = '0', FROM = '0', TO = '99', GOD = '1', OUT = ''] = process.argv, LV = [1, 3, 5, 7, 9, 11, 13];
 const OWN = [['unhwi'], ['unhwi', 'gildong'], ['unhwi', 'gildong', 'yeonri', 'byeokha'], ['unhwi', 'gildong', 'byeokha', 'seorin', 'yeonri', 'taila'], ['unhwi', 'jeokbi', 'gangmu', 'seorin', 'gildong', 'byeokha', 'yeonri', 'taila'], ['unhwi', 'mukran', 'hongyeon', 'soso', 'jeokbi', 'gangmu', 'seorin', 'gildong', 'byeokha', 'yeonri', 'taila']];
@@ -7,16 +7,16 @@ const OWN = [['unhwi'], ['unhwi', 'gildong'], ['unhwi', 'gildong', 'yeonri', 'by
   p.on('pageerror', e => { if (err++ < 6) console.log('오류', e.message, (e.stack || '').slice(0, 500)); }); p.on('console', m => m.type() === 'error' && !/ERR_|Failed to load/.test(m.text()) && err++ < 6 && console.log('콘솔', m.text().slice(0, 300)));
   await p.addInitScript(([ch, i, own, lv]) => { if (sessionStorage.x) return; sessionStorage.x = 1; localStorage.clear(); localStorage.setItem('ug.save', JSON.stringify({ v: 1, ch, step: i, best: ch, lv, own, party: own.slice(0, 2) })); }, [+CH, +FROM, OWN[+CH], LV[+CH]]);
   await p.goto(process.env.URL || 'http://localhost:8123/'); await p.waitForFunction(() => window.game && game.draw && !document.getElementById('go').disabled, undefined, { timeout: 60000 });
-  await p.evaluate(god => {
+  await p.evaluate(([god, fast]) => {
     game.manual = true; const h = game.hero, D = game.dir; document.getElementById('go').click(); let n = 0, still = 0, lx = 0, lz = 0; window.LOG = []; window.BOT = { deaths: 0, t0: game.time, taken: 0 }; const hurt = game.hurtHero; game.hurtHero = o => { const r = hurt(o); if (r) BOT.taken++; return r; };
     const go = (x, z, near) => { const d = Math.hypot(x - h.pos.x, z - h.pos.z); game.camYaw = Math.atan2(x - h.pos.x, z - h.pos.z) + (still > 25 ? (still % 80 > 40 ? 1.2 : -1.2) : 0); game.K.KeyW = d > near ? 1 : 0; game.K.ShiftLeft = d > 6 && h.stam > 20 ? 1 : 0; if (n % 6 === 0) { still = Math.hypot(h.pos.x - lx, h.pos.z - lz) < .12 && d > near ? still + 6 : Math.max(0, still - 2); lx = h.pos.x; lz = h.pos.z; } if (still === 24 || still === 60) game.press('jump'); return d; };
     window.RUN = async (ms, to) => { const t0 = performance.now(); while (performance.now() - t0 < ms) {
-      n++; if (god) h.inv = Math.max(h.inv, .2); if (h.dead) BOT.deaths += BOT.was ? 0 : 1; BOT.was = h.dead;
+      n++; if (god) h.inv = Math.max(h.inv, .2); if (fast && game.stats !== BOT.st) { BOT.st = game.stats; game.stats.atk *= 10; } if (h.dead) BOT.deaths += BOT.was ? 0 : 1; BOT.was = h.dead;
       if (game.stage) { game.K.KeyW = 0; if (n % 2) D.next(); } else { const L = game.enemies.filter(e => !e.dead); let e = null, m = 1e9; for (const x of L) { const d = x.pos.distanceTo(h.pos); if (d < m) { m = d; e = x; } }
         if (e) { const d = go(e.pos.x, e.pos.z, 1.7); if (!god && h.hp < game.stats.hp * .45) game.press('pill'); if (!god && L.some(x => x.state === 'wind' && x.U.warn.value > .7 && x.pos.distanceTo(h.pos) < 4)) game.press('dash'); if (d < 3) { game.K.KeyW = 0; if (n % 8 === 0) game.press('atk'); if (n % 50 === 0) game.press('e'); if (h.energy >= 100) game.press('q'); if (n % 400 === 0) game.swap((game.party.indexOf(game.char) + 1) % game.party.length); } }
         else if (D.st.goal) go(D.st.goal.x, D.st.goal.z, .6); else game.K.KeyW = 0; }
       game.tick(1 / 30); const k = D.st.ch + '.' + D.st.i; if (k !== BOT.k) { BOT.k = k; BOT.kt = game.time; LOG.push(`${k} ${D.st.k || ''}→ ${game.time.toFixed(0)}초`); } if (n % 5 === 0) await new Promise(f => setTimeout(f, 0)); if (D.st.i > to || D.st.ch !== BOT.c0 && BOT.c0 != null) return 'done'; BOT.c0 ??= D.st.ch; } return 0; };
-  }, GOD === '1');
+  }, [GOD !== '0', GOD === '2']);
   const T0 = Date.now(); let r = 0, k = 0; while (!r && Date.now() - T0 < +(process.env.MS || 48000)) { r = await p.evaluate(to => RUN(4000, to), +TO); if (OUT) { await p.evaluate(() => game.draw()); await p.screenshot({ path: `${OUT}/p${String(k++).padStart(2, '0')}.png` }); } }
   const q = await p.evaluate(() => ({ log: LOG, k: BOT.k, stuck: +(game.time - BOT.kt).toFixed(0), pos: [game.hero.pos.x, game.hero.pos.y, game.hero.pos.z].map(v => +v.toFixed(1)), goal: game.dir.st.goal, foes: game.enemies.map(e => [e.type, e.state, Math.round(e.hp), e.pos.x.toFixed(0), e.pos.z.toFixed(0)].join('/')), deaths: BOT.deaths, taken: BOT.taken, credits: !document.getElementById('credits').hidden, save: localStorage['ug.save'] }));
   console.log(r || '시간 끝', JSON.stringify(q, null, 0)); console.log('오류', err); await b.close();
