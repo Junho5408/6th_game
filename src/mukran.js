@@ -55,6 +55,7 @@ function gather(hair, O, face) {
   return [merge(L), merge(I)];
 }
 
+const THUMB = [[[-.04, 0, .11], [-.08, -.30, .39], [-.77, .16, .15]], [[-.02, .16, -.02], [-.36, .23, .17], [-.59, -.31, -.17]]]; // 엄지 세 마디: 펴 든 부채, 겨눈 부채
 export class Mukran extends Hero {
   constructor(parent) { super(parent, loadModel(DATA, 'mukran/')); this.mood = .8; this.clips = FAN_CLIPS; this.ik = new PipeIK(this.J, this.AT.hips.y, this.hipZ, { ...FAN_IK, sole: this.AT.anL.y + .008 }); }
   build(scene, AT, J) {
@@ -85,13 +86,14 @@ export class Mukran extends Hero {
     for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + .3, l = i % 2 ? .024 : .030; mesh(sweepGeo([[0, 0, 0], [-.004, cos(a) * l * .5, sin(a) * l * .5], [.003, cos(a) * l, sin(a) * l]], .0062, .0012, V(-1, 0, 0), 12, 6, u => pow(sin(PI * clamp(u * .9 + .1)), .7)), M.silver, this.pinEnd); } mesh(new THREE.SphereGeometry(.0048, 12, 8), M.jade, this.pinEnd, [-.004, 0, 0]);
     for (const [dx, l] of [[0, .085], [.006, .115]]) this.chains.push(new Chain(scene, this.pinEnd, [dx, -.004, 0], 7, l, .0028, .0028, M.silver, { stiff: .02, g: 15, air: .4, dir: [0, -1, 0], wf: u => u < .75 ? .30 + .25 * abs(sin(u * 30)) : 1.3 * sin(PI * min(1, (u - .75) / .25)) + .1 }));
   }
-  setArmed(v) { if (this.armed === v) return; this.armed = v; this.bodyR.pose('R', [1, 1, 1, 1], 1); this.bodyR.pose('L', [.16, .22, .28, .34], .25); }
+  setArmed(v) { if (this.armed === v) return; this.armed = v; this.bodyR.pose('R', [.90, .97, 1.03, 1.08], 1); this.bodyR.pose('L', v ? [.16, .22, .28, .34] : [.50, .56, .60, .62], v ? .25 : .75);
+    (v ? THUMB[1] : THUMB[0]).forEach((r, k) => this.J['Thumb' + k + 'R'].rotation.set(...r)); this.J.Thumb1R.scale.setScalar(.82); } // 엄지는 살을 따라 뻗어 부채를 누른다
   setGear(w, a) { const u = this.hemU; u.rimC.value.set(w.mid).lerp(new THREE.Color(1, 1, 1), .2); u.tr.value.set(a.trim); u.ink.value.set(a.robe); u.silk.value.set(a.sash); u.pale.value.set(a.inner); this.M.silver.color.set(a.trim); }
   skinCloth(dt) { // 오른팔만 넓은 소매
-    const J = this.J, A = this.arm.R, p = A.pts ||= Array.from({ length: 6 }, () => V()), v = this.sv ||= V(), w = this.sw ||= V(); J.clR.localToWorld(p[0].set(-.052, .012, 0)); J.shR.localToWorld(p[1].set(0, .002, 0)); J.shR.localToWorld(p[2].set(0, -.11, 0)); J.elR.localToWorld(p[3].set(0, 0, 0)); J.elR.localToWorld(p[4].set(0, -.105, 0)); J.wrR.localToWorld(p[5].set(0, .010, 0));
+    const J = this.J, A = this.arm.R, p = A.pts ||= Array.from({ length: 6 }, () => V()), v = this.sv ||= V(), w = this.sw ||= V(); J.shR.localToWorld(p[0].set(0, -.045, 0)); J.shR.localToWorld(p[1].set(0, -.080, 0)); J.shR.localToWorld(p[2].set(0, -.130, 0)); J.elR.localToWorld(p[3].set(0, 0, 0)); J.elR.localToWorld(p[4].set(0, -.105, 0)); J.wrR.localToWorld(p[5].set(0, .010, 0));
     { const b = clamp((.75 - v.subVectors(p[3], p[2]).normalize().dot(w.subVectors(p[4], p[3]).normalize())) * 1.1, 0, .75); if (b > 0) p[3].lerp(v.addVectors(p[2], p[4]).multiplyScalar(.5), b * .5); }
     if (A.last && dt > 0) { v.subVectors(p[5], A.last).multiplyScalar(-.08 / dt); if (v.length() > .8) v.setLength(.8); v.y -= 1; A.g.lerp(v, 1 - Math.exp(-9 * dt)); } (A.last ||= V()).copy(p[5]);
-    A.fill(p, u => lerp(.050, .046, smooth(0, .4, u)) + .018 * smooth(.45, 1, u), u => pow(smooth(.38, 1, u), 1.3) * .24, v.set(0, 0, -1).transformDirection(J.elR.matrixWorld), .05);
+    A.fill(p, u => lerp(.036, .048, smooth(0, .22, u)) + .018 * smooth(.45, 1, u), u => pow(smooth(.38, 1, u), 1.3) * .24, v.set(0, 0, -1).transformDirection(J.elR.matrixWorld), .05);
   }
   limbs(s, dt) { this.ik.update(s, dt); }
   living(o, s, dt) { this.keen = gait(o, s, .421, .491); super.living(o, s, dt); }
