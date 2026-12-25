@@ -46,4 +46,4 @@ export class Enemy {
   place(b) { const ln = this.U.dis.value < .05 && !this.close; // close: 카메라 바로 앞이라 비쳐 보이는 중
     if (ln !== this.ln) { this.ln = ln; this.lines.forEach(o => o.visible = ln); } const y = groundAt(this.pos.x, this.pos.z); this.pos.y = damp(this.pos.y, y, 14, .016); this.g.position.set(this.pos.x + (this.hurtT > .15 ? (Math.random() - .5) * .06 : 0), this.pos.y + b, this.pos.z); this.g.rotation.y = this.yaw; }
 }
-export { makeFoe, makeFoeAsync, FOES } from './foes/index.js';
+export { makeFoe, makeFoeAsync, preloadFoe, FOES } from './foes/index.js';
