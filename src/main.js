@@ -31,10 +31,12 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'hig
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 900), fx = new FX(scene); let W = null;
 const save = k => { try { return localStorage.getItem(k); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 // 인물: 고른 사람만 바로 만들고, 나머지는 처음 부를 때 만든다
-const models = {}, BUILTIN = { unhwi: async () => Hero, gildong: async () => (await import('./gildong.js')).Gildong, taila: async () => (await import('./taila.js')).Taila, byeokha: async () => (await import('./byeokha.js')).Byeokha, hongyeon: async () => (await import('./hongyeon.js')).Hongyeon, mukran: async () => (await import('./mukran.js')).Mukran },
-  makeModel = async id => models[id] ||= new (await (BUILTIN[id] || (CHARS.find(c => c.id === id) || NPC[id]).load)())(scene);
+let pics = 0; THREE.DefaultLoadingManager.onStart = () => pics = 1; THREE.DefaultLoadingManager.onLoad = () => pics = 0;
+const models = {}, ready = {}, BUILTIN = { unhwi: async () => Hero, gildong: async () => (await import('./gildong.js')).Gildong, taila: async () => (await import('./taila.js')).Taila, byeokha: async () => (await import('./byeokha.js')).Byeokha, hongyeon: async () => (await import('./hongyeon.js')).Hongyeon, mukran: async () => (await import('./mukran.js')).Mukran },
+  settled = async (t = performance.now() + 8000) => { while (pics && performance.now() < t) await new Promise(f => setTimeout(f, 20)); }, // 얼굴 그림이 다 올 때까지 기다린다 (먼저 보이면 얼굴이 검다)
+  makeModel = id => models[id] ||= (async () => { const m = new (await (BUILTIN[id] || (CHARS.find(c => c.id === id) || NPC[id]).load)())(scene); m.scene.visible = false; await settled(); ready[id] = m; return m; })().catch(e => { delete models[id]; throw e; });
 load(); let area = areaOf(save('ug.area') || 'danpung'); W = buildWorld(scene, area.id);
-let char = CHARS.find(c => c.id === save('ug.c')) || CHARS[0], model = await makeModel(char.id).catch(e => { console.error(e); char = CHARS[0]; return makeModel(char.id); });
+let char = CHARS.find(c => c.id === save('ug.c')) || CHARS[0], model = await makeModel(char.id).catch(e => { console.error(e); char = CHARS[0]; return makeModel(char.id); }); model.scene.visible = true;
 
 /* ---------- 후처리: 블룸 + 빛내림 + 색보정 ---------- */
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }), comp = new EffectComposer(renderer, rt); comp.addPass(new RenderPass(scene, cam));
@@ -73,7 +75,7 @@ G.life = id => id === char.id ? hero.hp / G.stats.hp : stateOf(id).hp; G.charge 
 function enterChar(c, m) { bench(); model.scene.visible = false; char = c; model = m; m.scene.visible = true; hero.clip = null; hero.combo = 0; hero.hurtT = 0; gp = null; const p = stateOf(c.id); loadGear(); G.stats = null; applyGear(); hero.hp = G.stats.hp * p.hp; hero.energy = p.en; hero.cdE = max(0, p.E - G.time); hero.cdQ = max(0, p.Q - G.time); store('ug.c', c.id); m.armed = undefined; m.setArmed(false); m.sway.y = hero.yaw; m.root.position.copy(hero.pos); m.root.rotation.y = hero.yaw; m.resetPhysics(); }
 G.setChar = async (id, loud) => {
   const c = CHARS.find(c => c.id === id); if (!c || c === char || swapping) return false; swapping = true;
-  try { if (!models[id]) { ui.toast(c.name + ' 부르는 중…', 9); await new Promise(f => setTimeout(f, 40)); } const m = await makeModel(id); enterChar(c, m); if (loud) { fx.ring(hero.pos, 1.8, .5); fx.burst(chest(), 60, 3.2, { g: -1, size: .14 }); sfx('swap'); } ui.toast(loud ? c.name + ' ' + c.hanja : '', loud ? 1.2 : .01); if (G.panel) ui.drawPanel(); return true; }
+  try { if (!ready[id]) { ui.toast(c.name + ' 부르는 중…', 9); await new Promise(f => setTimeout(f, 40)); } const m = await makeModel(id); enterChar(c, m); if (loud) { fx.ring(hero.pos, 1.8, .5); fx.burst(chest(), 60, 3.2, { g: -1, size: .14 }); sfx('swap'); } ui.toast(loud ? c.name + ' ' + c.hanja : '', loud ? 1.2 : .01); if (G.panel) ui.drawPanel(); return true; }
   catch (e) { console.error(e); ui.toast('인물을 불러오지 못했습니다. 다시 시도해 주세요.', 2.5); return false; } finally { swapping = false; }
 };
 G.swap = async (i, force) => {
@@ -86,7 +88,7 @@ G.forge = x => { if (!forge(x)) return ui.toast('현철이 모자랍니다', 1.2
 G.toggleParty = id => { const k = S.party.indexOf(id); if (k >= 0) { if (S.party.length < 2) return ui.toast('한 명은 있어야 합니다', 1.2); S.party.splice(k, 1); if (char.id === id) G.setChar(S.party[0], true); } else { if (S.party.length > 3) return ui.toast('파티는 네 명까지입니다', 1.4); S.party.push(id); makeModel(id); } setParty(); keep(); };
 applyGear(); setParty(); const drawMap = () => ui.setMap(W, area); drawMap(); $('party').onclick = e => { const b = e.target.closest('button'); if (b) G.swap(+b.dataset.i); };
 // 적 부르기: 새 적 묶음이 있으면 그쪽을, 없으면 그림자 무사를 쓴다
-const foe = async (type, x, z, lv) => { const e = FOE.makeFoeAsync ? await FOE.makeFoeAsync(scene, type, x, z, lv) : Object.assign(new Enemy(scene, x, z, /heukpung|tiger|seorin|jeokbi|colossus|dancer|heukya/.test(type)), { type }); e.type ||= type; e.maxPoise ||= e.elite ? 260 : 60; e.poise ??= e.maxPoise; return e; };
+const foe = async (type, x, z, lv) => { const e = FOE.makeFoeAsync ? await FOE.makeFoeAsync(scene, type, x, z, lv).then(async e => (e.model && await settled(), e)) : Object.assign(new Enemy(scene, x, z, /heukpung|tiger|seorin|jeokbi|colossus|dancer|heukya/.test(type)), { type }); e.type ||= type; e.maxPoise ||= e.elite ? 260 : 60; e.poise ??= e.maxPoise; return e; };
 const practice = async () => { for (const [x, z, t] of [[-5, 4, 'warrior'], [5.5, 1.5, 'warrior'], [-6, -6, 'archer'], [6.5, -6.5, 'warrior'], [0, -8.5, 'heukpung']]) G.enemies.push(await foe(t, area.arena[0] + x, area.arena[1] + z, S.lv)); };
 const heights = () => colliders.forEach(c => { c.y = groundAt(c.x, c.z); }); heights();
 G.collide = (p, r, self) => { for (const c of colliders) { const dx = p.x - c.x, dz = p.z - c.z, d = hypot(dx, dz), R = r + c.r; if (d < R && d > 1e-4 && p.y < c.y + 3.2) { p.x += dx / d * (R - d); p.z += dz / d * (R - d); } } for (const e of G.enemies) { if (e === self || e.dead) continue; const dx = p.x - e.pos.x, dz = p.z - e.pos.z, d = hypot(dx, dz), R = r + .38 * e.scale; if (d < R && d > 1e-4 && abs(p.y - e.pos.y) < 2) { const k = self ? .5 : 1; p.x += dx / d * (R - d) * k; p.z += dz / d * (R - d) * k; } } };
