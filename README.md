@@ -54,6 +54,7 @@ node tools/review/play.js 0
 - `src/cloth.js` 옷감 도구: 가죽·모직·비단의 빛, 주름, 메시 자르기·잇기, 부츠
 - `src/beat.js` 타일라와 벽하가 함께 쓰는 공격 박자
 - `src/jade.js` 벽하 전용 기술: 벽하참(발도로 꿰뚫고 납도에 맞춰 터짐), 비취검림(비취검 숲)
+- `src/hilts.js` 칼마다 다른 막이와 장식
 - `src/body.js` 몸 모델 불러오기, 표정, 손 모양, 머리카락 물리
 - `src/look.js` 자수 무늬, 옷깃, 어깨 덧옷, 관
 - `model/` 게임용으로 변환한 캐릭터 모델 (`tools/bake.py`가 생성)
