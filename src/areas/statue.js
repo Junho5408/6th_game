@@ -1,6 +1,6 @@
 // 무너진 석상: 얼굴, 손, 앉은 장수
 import * as THREE from 'three';
-import { V, sin, cos, PI, min, abs, smooth, noise, fbm } from '../util.js';
+import { max, V, sin, cos, PI, min, abs, smooth, noise, fbm } from '../util.js';
 import { C } from './common.js';
 import { B, Y, S, L, move } from './kit.js';
 
@@ -15,7 +15,7 @@ export function face(c, crack = 0) {
       + .07 * G(a, b + .36, .2, .045) * (1 - .25 * G(a, 0, .04, 9)) + .06 * G(a, b + .46, .15, .045) - .045 * G(a, b + .41, .24, .016) + .075 * G(a, b + .68, .22, .13) + .035 * G(e - .44, b + .12, .2, .2) - .03 * G(e - .3, b + .42, .08, .2));
     const hair = min(1, smooth(.5, .54, b - v.z * .14 + e * .1) + (1 - smooth(-.18, -.1, v.z)) * smooth(-.6, -.5, b)); d += hair * (.06 + .018 * sin(Math.atan2(v.x, v.z) * 34));
     const ck = crack ? smooth(.54, .6, fbm(a * 1.7 + crack, b * 1.7 + 3, 3) + (a - .15) * .22) : 0; d -= ck * .13 * (1 + noise(a * 9, b * 9)); d += (fbm(a * 5 + 3, b * 5 + v.z * 4, 3) - .5) * .035;
-    p.setXYZ(i, a * d * .84, b * d * 1.14, v.z * d * .95); t.copy(cc).multiplyScalar((1 - .35 * ck) * (1 - .3 * hair) * min(1.12, max(.42, 1 + f * (d - 1.015) * 5.5 * (1 - hair)))); // 파인 자리는 짙게 col.set([t.r, t.g, t.b], i * 3);
+    p.setXYZ(i, a * d * .84, b * d * 1.14, v.z * d * .95); t.copy(cc).multiplyScalar((1 - .35 * ck) * (1 - .3 * hair) * min(1.12, max(.42, 1 + f * (d - 1.015) * 5.5 * (1 - hair)))); col.set([t.r, t.g, t.b], i * 3); // 파인 자리는 짙게
   }
   g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const o = [{ g, k: 'stone' }];
   for (const s of [-1, 1]) o.push(L('stone', [[s * .82, .22, .02], [s * .96, .2, -.06], [s * .95, -.1, -.04], [s * .84, -.42, .06], [s * .8, -.6, .08]], .085, c, { n: 10, seg: 7, t: .13, wf: u => 1.1 - u * .35 })); return o;
