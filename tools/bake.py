@@ -14,7 +14,7 @@ src, out, who = sys.argv[1], sys.argv[2].rstrip('/'), (sys.argv[3:] or ['heroine
 CFG = {  # 비율과 눈동자 색(위 테두리, 위, 아래, 무늬, 반사광, 동공 빛)
     'heroine': dict(scale=.995, leg=1.08, head=.93, comb=True, iris=[(34, 36, 92), (52, 104, 214), (128, 214, 255), (214, 246, 255), (176, 150, 255), (70, 96, 190)]),
     'gildong': dict(scale=1.0, leg=1.1, head=.9, comb=False, iris=[(40, 24, 22), (122, 66, 26), (232, 168, 74), (255, 226, 160), (255, 190, 120), (120, 70, 40)]),
-    'mukran': dict(scale=1.02, leg=1.13, head=.90, comb=True, front=[*range(22, 46), 49, 50, 53, 54, 55, 57, 58], back=[12, 16, 17, 18, *range(19, 44)], iris=[(16, 30, 38), (30, 78, 88), (112, 178, 176), (206, 236, 230), (150, 210, 214), (46, 92, 98)]),
+    'mukran': dict(scale=1.02, leg=1.13, head=.90, comb=True, front=[*range(22, 41), *range(42, 46), 49, 50, 53, 54, 55, 57, 58], back=[12, 16, 17, 18, *range(19, 44)], iris=[(16, 30, 38), (30, 78, 88), (112, 178, 176), (206, 236, 230), (150, 210, 214), (46, 92, 98)]),
 }[who]
 SCALE, LEG, HEAD, COMB = CFG['scale'], CFG['leg'], CFG['head'], CFG['comb']
 b = open(src, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]
@@ -96,9 +96,12 @@ for key, m in {'mouth': 'FaceMouth', 'white': 'EyeWhite', 'iris': 'EyeIris', 'sk
     if key == 'skin':  # 코 그림자 얼룩을 막기 위해 매끈한 법선과 섞음
         c = hp + np.array([0, .065, .0]); e = (p['P'] - c) * np.array([1.15, .5, 1.]); e /= np.linalg.norm(e, axis=1, keepdims=True); f = np.clip((p['P'][:, 2:3] - hp[2]) / .05, 0, 1) * .8; p['N'] = p['N'] * (1 - f) + e * f
     if who == 'mukran': q = mature(p['P']); p['D'] = {k: mature(p['P'] + x) - q for k, x in p['D'].items()}; p['P'] = q
+    if who == 'mukran' and key == 'skin':  # 머리에 늘 덮이는 귀는 다발 사이로 비치지 않게 눕힌다
+        q = p['P']; h_ = new[names.index('head')]; m = (q[:, 2] < h_[2] + .035) & (q[:, 1] > h_[1] - .02) & (abs(q[:, 0]) > .058); print('귀', m.sum(), round(float(abs(q[m, 0]).max()), 3)); q[m, 0] = np.sign(q[m, 0]) * (.058 + (abs(q[m, 0]) - .058) * .2)
     parts['f_' + key] = p
 
 # ---- 머리카락 ----
+SIDE = 1.03
 def fringe(path, pick_ids):
     """같은 두상을 쓰는 다른 VRoid 모델에서 앞머리 다발만 가져와 머리뼈에 붙인다"""
     b2 = open(path, 'rb').read(); n2 = struct.unpack('<I', b2[12:16])[0]; g2 = json.loads(b2[20:20 + n2]); B2 = b2[28 + n2:]; N2 = g2['nodes']; pr = {c: i for i, x in enumerate(N2) for c in x.get('children', [])}
@@ -109,10 +112,38 @@ def fringe(path, pick_ids):
     for e in pick_ids:
         q = m['primitives'][e]; a = q['attributes']; t = ac(q['indices']).astype(int).reshape(-1, 3); v, iv = np.unique(t, return_inverse=True)
         P = (ac(a['POSITION'])[v] - o) * F * M[k]; lo = np.clip((.18 - P[:, 1]) / .15, 0, 1); lo = lo * lo * (3 - 2 * lo); P[:, 0] *= 1 - .165 * lo  # 귀 옆이 버섯처럼 부풀지 않게 뺨 쪽으로 붙인다
-        if abs(P[:, 0]).max() > .062: t = np.clip((P[:, 1].max() - .06 - P[:, 1]) / (np.ptp(P[:, 1]) - .06), 0, 1); P[:, 1] -= [.010, .052, .026, .070][e % 4] * t ** 2; P[:, 0] *= 1 - .05 * t ** 3; z = np.linspace(0, 1, 13); cb = np.array([P[abs(t - v0) < .09].mean(0) if (abs(t - v0) < .09).any() else [np.nan] * 3 for v0 in z]); ok = ~np.isnan(cb[:, 0]); ctr = lambda v0: np.stack([np.interp(v0, z[ok], cb[ok, c]) for c in (0, 2)], 1); kk = np.clip((t - .62) / .38, 0, 1)[:, None]; c0 = ctr(t); P[:, [0, 2]] = c0 + (P[:, [0, 2]] - c0) * (1 - .85 * kk ** 1.4) + (ctr(np.minimum(t, .62)) - c0) * .7 * kk  # 갈고리처럼 휜 끝을 아래로 펴고 볼 옆 끝을 톱니 대신 길이가 다른 가닥으로
+        rear = cheek = None
+        if abs(P[:, 0]).max() > .062:
+            t = np.clip((P[:, 1].max() - .06 - P[:, 1]) / (np.ptp(P[:, 1]) - .06), 0, 1); P[:, 1] -= [.010, .052, .026, .070][e % 4] * t ** 2; P[:, 0] *= 1 - .05 * t ** 3; z = np.linspace(0, 1, 13); cb = np.array([P[abs(t - v0) < .09].mean(0) if (abs(t - v0) < .09).any() else [np.nan] * 3 for v0 in z]); ok = ~np.isnan(cb[:, 0]); ctr = lambda v0: np.stack([np.interp(v0, z[ok], cb[ok, c]) for c in (0, 2)], 1); kk = np.clip((t - .62) / .38, 0, 1)[:, None]; c0 = ctr(t); P[:, [0, 2]] = c0 + (P[:, [0, 2]] - c0) * (1 - .85 * kk ** 1.4) + (ctr(np.minimum(t, .62)) - c0) * .7 * kk; az = np.arctan2(abs(P[t > .4][:, 0]).mean(), P[t > .4][:, 2].mean() + .012); cv = t[:, None] ** 2.4 * [.5, 1, .75, 1.2][e % 4]
+            if az > SIDE: q_ = np.arctan2(P[:, 0], P[:, 2] + .012) + np.sign(P[:, 0].mean()) * ([.16, .30, .23, .12][e % 4] * t ** 1.3 + (.09 * np.clip(t * 6, 0, 1) if e == 45 else 0)); r_ = np.hypot(P[:, 0], P[:, 2] + .012); P[:, 0], P[:, 2] = np.sin(q_) * r_, np.cos(q_) * r_ - .012; P[:, 1] -= [.05, .02, .085, .035][e % 4] * t ** 2; rear = t  # 맨 뒤 다발은 귀 뒤로 흘러 뒷머리와 섞인다
+            else: P[:, 0:1] *= 1 - .05 * cv; P[:, 2:3] -= .013 * cv; P[:, 2] += .006 * np.clip((t - .62) / .38, 0, 1) ** 2; cheek = t  # 앞 다발 끝은 눈을 가리지 않게 볼을 따라 감긴다. 갈고리처럼 휜 끝을 아래로 펴고 볼 옆 끝을 톱니 대신 길이가 다른 가닥으로
         P += new[k]; J = np.zeros((len(v), 4), int); J[:, 0] = k; W = np.zeros((len(v), 4)); W[:, 0] = 1
-        R.append(dict(P=P, N=ac(a['NORMAL'])[v] * F, U=ac(a['TEXCOORD_0'])[v].astype(float), J=J, W=W, I=iv.reshape(-1, 3)))
+        R.append(dict(P=P, N=ac(a['NORMAL'])[v] * F, U=ac(a['TEXCOORD_0'])[v].astype(float), J=J, W=W, I=iv.reshape(-1, 3), rear=rear, cheek=cheek))
     return R
+def lay(R, back):
+    """귀 뒤로 넘긴 다발이 뒷머리에 묻히거나 뜨지 않게 그 표면을 따라 얹는다"""
+    skinP = parts['f_skin']['P']; B = np.concatenate([q['P'][q['I']] for q in back]); B = np.concatenate([B[:, 0], B[:, 1], B[:, 2], B.mean(1)]); c = new[names.index('head')]; ba = np.arctan2(B[:, 0], B[:, 2] - c[2] + .012); br = np.hypot(B[:, 0], B[:, 2] - c[2] + .012)
+    F_ = skinP; fa = np.arctan2(F_[:, 0], F_[:, 2] - c[2] + .012); fr = np.hypot(F_[:, 0], F_[:, 2] - c[2] + .012)
+    for q in R:  # 볼 옆 가닥은 볼 살 바깥에 머문다
+        t = q.pop('cheek')
+        if t is None: continue
+        P = q['P']; x, z = P[:, 0], P[:, 2] - c[2] + .012; a = np.arctan2(x, z); h = np.hypot(x, z); zs = np.linspace(0, 1, 15); need = []
+        for v in zs:
+            d = [fr[n].max() + .0055 - h[i] for i in np.nonzero(abs(t - v) < .06)[0] for n in [(abs(fa - a[i]) < .10) & (abs(F_[:, 1] - P[i, 1]) < .010)] if n.any()]; need.append(max(0., max(d)) if d else 0.)
+        need = np.array(need) * (zs > .15); need = np.maximum(need, np.maximum(np.roll(need, 1), np.roll(need, -1)))
+        for _ in range(3): need = np.convolve(np.pad(need, 1, 'edge'), [.25, .5, .25], 'valid')
+        P[:, 0] = x + np.sign(x) * (np.interp(t, zs, need) * 1.25 + .0018 * np.clip(t * 4, 0, 1))  # 앞으로는 밀지 않아 옆에서 눈이 보인다
+    for q in R:
+        t = q.pop('rear')
+        if t is None: continue
+        P = q['P']; x, z = P[:, 0], P[:, 2] - c[2] + .012; a = np.arctan2(x, z); h = np.hypot(x, z); zs = np.linspace(0, 1, 15); need = []
+        for v in zs:
+            m = abs(t - v) < .06
+            if not m.any(): need.append(0.); continue
+            n = (abs(ba - a[m].mean()) < .11) & (abs(B[:, 1] - P[m, 1].mean()) < .022); need.append(max(0., np.percentile(br[n], 70) + .0015 - h[m].mean()) if n.sum() > 3 else np.nan)
+        need = np.array(need); ok = ~np.isnan(need); need = np.interp(zs, zs[ok], need[ok]); need = np.minimum(np.maximum.accumulate(need * (zs > .25)), .010)
+        for _ in range(6): need = np.convolve(np.pad(need, 1, 'edge'), [.25, .5, .25], 'valid')
+        k = 1 + np.interp(t, zs, need) / np.maximum(h, .02); P[:, 0] = x * k; P[:, 2] = z * k + c[2] - .012
 if who == 'mukran': L0 = fringe(sys.argv[4], CFG['front'])
 hd = skin(hair); L = []; wisp = 0; top = hd['P'][:, 1].max(); PART = .012
 for qi, q in enumerate(hair['primitives']):
@@ -147,6 +178,10 @@ for qi, q in enumerate(hair['primitives']):
             low = P[P[:, 1] < P[:, 1].min() + .05].mean(0); C5 = np.array([-.125, -.062, .006, .058, .118]); ci = abs(C5 - low[0]).argmin(); t = np.clip((hp[1] - .02 - P[:, 1]) / (hp[1] - .02 - P[:, 1].min()), 0, 1); P[:, 0] += (C5[ci] - P[:, 0]) * .62 * t ** 1.5; P[:, 1] -= [.05, .015, .085, .03, .065][ci] * t ** 2 * (.7 + .3 * (qi % 3) / 2); P[:, 2] += [.004, -.012, .004, -.014, .002][ci] * np.sin(t * np.pi); yy = P[:, 1] - hp[1]; P[:, 2] += .020 * np.exp(-((yy + .035) / .075) ** 2) - .012 * np.exp(-((yy + .24) / .09) ** 2)  # 목에서 들어갔다 등에서 나오는 곡선
         p['P'] = P
     L.append(p)
+if who == 'mukran':
+    for q in L[:4]: h_ = new[names.index('head')]; k_ = 1 - .075 * np.clip((h_[1] + .17 - q['P'][:, 1]) / .08, 0, 1); q['P'][:, 0] *= k_; q['P'][:, 2] = (q['P'][:, 2] - h_[2] + .012) * k_ + h_[2] - .012  # 안쪽 옆머리가 겉 다발을 뚫고 나오지 않게 들인다
+    for q, f_ in ((L[27], .17), (L[14], .08)): h_ = new[names.index('head')]; x, z = q['P'][:, 0], q['P'][:, 2] - h_[2] + .012; a_ = np.arctan2(x, z) + f_ * np.clip((h_[1] + .20 - q['P'][:, 1]) / .05, 0, 1) * np.clip((q['P'][:, 1] - h_[1] + .01) / .09, 0, 1); d_ = np.hypot(x, z); q['P'][:, 0] = np.sin(a_) * d_; q['P'][:, 2] = np.cos(a_) * d_ + h_[2] - .012  # 귀 위에서 뒷머리와 옆머리가 벌어지지 않게 당긴다
+    lay(L0, L)
 parts['hair'] = joinp(L + (L0 if who == 'mukran' else []))
 bd = skin(body); cap = [q for q in body['primitives'] if 'HairBack' in mname(q)]
 if cap: parts['cap'] = pick(bd, tri(cap[0]))
