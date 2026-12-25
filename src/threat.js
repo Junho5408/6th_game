@@ -83,7 +83,7 @@ export function threat({ G, hero, fx, sfx, groundAt, scene }) {
         const z = zones[i], u = z.m.material.uniforms; z.t += dt; if (!z.fired && z.owner && (z.owner.dead || z.owner.broken > 0) && !z.silent) z.cancel = true;
         if (z.cancel) { u.a.value -= dt * 6; if (u.a.value <= 0) freeZ(i); continue; } if (z.t < 0) { u.a.value = 0; continue; }
         if (!z.fired) { u.a.value = min(1, z.t * 9); u.p.value = clamp(z.t / z.delay); if (z.t >= z.delay) { z.fired = true; pop(z); z.on?.(z); bite(z); z.tk = z.tick; } }
-        else { const k = z.t - z.delay; if (k < z.hold) { u.fire.value = .32 + .1 * sin(k * 9); u.a.value = min(1, (z.hold - k) * 3); if ((z.tk -= dt) <= 0) { z.tk = z.tick; bite(z); } } else { const f = k - z.hold; u.fire.value = 1; u.a.value = max(0, 1 - f / .28); if (f > .28) { freeZ(i); continue; } } }
+        else { const k = z.t - z.delay; if (k < z.hold) { u.fire.value = .32 + .1 * sin(k * 9); u.a.value = min(1, (z.hold - k) * 3); if ((z.tk -= dt) <= 0) { z.tk = z.tick; bite(z); } } else { const f = k - z.hold; u.fire.value = 1; u.a.value = max(0, 1 - f / .28) * clamp(2.4 / (z.shape === 'line' ? z.w * 2 : z.r), .38, 1); if (f > .28) { freeZ(i); continue; } } }
       }
       for (let i = waves.length - 1; i >= 0; i--) {
         const w = waves[i]; w.t += dt; if (w.t < 0) continue; w.m.visible = true; w.R += w.speed * dt; const u = w.m.material.uniforms, k = clamp((w.r - w.R) / 2.2); if (w.R >= w.r) { w.m.visible = false; poolW.push(w.m); waves.splice(i, 1); continue; } u.a.value = k * min(1, w.t * 8); u.R.value = w.R * w.arc / 6.2; u.full.value = w.arc > 6.2 ? 1 : 0;

@@ -64,6 +64,9 @@ export class Rig {
   world(n, out, x = 0, y = 0, z = 0) { return this.J[n].localToWorld(out.set(x, y, z)); }
   // 끝 뼈를 몸 기준 목표점에 갖다 댄다
   reach(a, b, target, L1, L2, pole, s) { const i = this.kit.i[a], p = this.list[i].userData.p; q1.copy(this.qw[p]).invert(); v1.copy(target).sub(v2.copy(this.list[i].position).applyQuaternion(this.qw[p]).add(this.pw[p])).applyQuaternion(q1); const k = solve2(this.J[a].quaternion, v1, L1, L2, v3.copy(pole).applyQuaternion(q1), s); this.J[b].quaternion.setFromAxisAngle(AX, k); this.fk(i, i + 1); this.fk(this.kit.i[b], this.kit.i[b] + 1); }
+  // 한 마디 뼈의 끝을 목표로 / 발바닥을 땅과 나란히
+  reach1(n, target) { const i = this.kit.i[n], p = this.list[i].userData.p; q1.copy(this.qw[p]).invert(); v1.copy(this.list[i].position).applyQuaternion(this.qw[p]).add(this.pw[p]).negate().add(target).applyQuaternion(q1).normalize(); this.list[i].quaternion.setFromUnitVectors(v2.set(0, -1, 0), v1); this.fk(i, i + 1); }
+  flatten(n, pitch) { const i = this.kit.i[n], p = this.list[i].userData.p; this.list[i].quaternion.copy(this.qw[p]).invert().multiply(q2.setFromAxisAngle(AX, pitch)); this.fk(i, i + 1); }
   // 늘어진 것(자락·끈·머리카락): 방향이 용수철처럼 뒤따른다. 뼈 목록은 뿌리부터, 부모가 먼저 온다
   sway(bones, o = {}) { this.sw.push({ o: { k: 90, c: 9, st: 1, gr: .5, air: .05, lim: .2, wind: .12, ...o }, b: bones.map((n, i) => { const id = this.kit.i[n], nx = bones[i + 1], r = nx ? V(...this.kit.bones[this.kit.i[nx]].slice(2)) : V(...(o.tip || [0, -1, 0])); r.normalize(); return { id, r, d: r.clone(), v: V(), i }; }) }); }
   swing(dt, yaw, vel, legs) { // vel: 세계 속도(크기 보정됨)
