@@ -56,3 +56,5 @@ export const ROSTER = [
       { id: 'hongmu', name: '홍무복', hanja: '紅巫服', stars: 4, hp: 300, def: 36, speed: 1.06, desc: '큰 굿판에서 입는 붉은 치마.', passive: '이동 속도 +6%', robe: 0xe0dad2, inner: 0xe8e2da, trim: 0xc8a050, sash: 0x3c3848, pants: 0x9a3430, leather: 0x3a2c34, hem: 0xf4c860, hem2: 0xc07a3a },
     ], load: () => mod(import('./ryeonga.js')) },
 ];
+// 싸우지 않는 인물. 명단에는 넣지 않고 이야기 장면에서만 불러 쓴다
+export const NPC = { master: { id: 'master', name: '백운선생', hanja: '白雲先生', face: { hair: '#dfe1e2', robe: '#d8d6d0', trim: '#9aa4a8' }, load: () => mod(import('./master.js')) } };
