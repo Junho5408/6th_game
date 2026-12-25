@@ -11,6 +11,7 @@ import { FX } from './fx.js';
 import { jade } from './jade.js';
 import { smoke } from './smoke.js';
 import { thread } from './thread.js';
+import { arts } from './arts.js';
 import { Enemy, RED } from './enemy.js';
 import { UI } from './ui.js';
 import { sfx, startAudio, toggleMute } from './audio.js';
@@ -23,7 +24,8 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'hig
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, .1, 900), W = buildWorld(scene), fx = new FX(scene);
 const save = k => { try { return localStorage.getItem(k); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 // 인물: 고른 사람만 바로 만들고, 나머지는 처음 부를 때 만든다
-const models = {}, makeModel = async id => models[id] ||= id === 'gildong' ? new (await import('./gildong.js')).Gildong(scene) : id === 'taila' ? new (await import('./taila.js')).Taila(scene) : id === 'byeokha' ? new (await import('./byeokha.js')).Byeokha(scene) : id === 'hongyeon' ? new (await import('./hongyeon.js')).Hongyeon(scene) : id === 'mukran' ? new (await import('./mukran.js')).Mukran(scene) : new Hero(scene);
+const models = {}, BUILTIN = { unhwi: async () => Hero, gildong: async () => (await import('./gildong.js')).Gildong, taila: async () => (await import('./taila.js')).Taila, byeokha: async () => (await import('./byeokha.js')).Byeokha, hongyeon: async () => (await import('./hongyeon.js')).Hongyeon, mukran: async () => (await import('./mukran.js')).Mukran },
+  makeModel = async id => models[id] ||= new (await (BUILTIN[id] || CHARS.find(c => c.id === id).load)())(scene);
 let char = CHARS.find(c => c.id === save('ug.c')) || CHARS[0], model = await makeModel(char.id).catch(e => { console.error(e); char = CHARS[0]; return makeModel(char.id); });
 
 /* ---------- 후처리: 블룸 + 빛내림 + 색보정 ---------- */
@@ -71,7 +73,7 @@ G.warn = e => { sfx('warn'); fx.burst(e.pos.clone().setY(e.pos.y + 2.3), 10, 1.4
 const K = {}, mv = { x: 0, y: 0 }; let locked = false, drag = null; const camD = { x: 0, y: 0 };
 const press = a => { if (!G.started) return; if (a === 'gear') return setPanel(!G.panel); if (G.panel || hero.dead) return; ({ atk: () => hero.buf = .28, dash, jump, e: skillE, q: skillQ, lock: toggleLock })[a]?.(); };
 const KEY = { ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyE: 'e', KeyQ: 'q', Tab: 'lock', KeyC: 'gear', KeyJ: 'atk' };
-addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (G.started && /^Digit[1-6]$/.test(e.code)) G.swap(+e.code[5] - 1); if (e.code === 'KeyH' && G.started) G.setHat(!G.hat); if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
+addEventListener('keydown', e => { if (e.repeat) { if (KEY[e.code] && G.started) e.preventDefault(); return; } K[e.code] = 1; if (G.started && KEY[e.code]) { e.preventDefault(); press(KEY[e.code]); } if (G.started && /^Digit[1-9]$/.test(e.code)) G.swap(+e.code[5] - 1); if (e.code === 'KeyH' && G.started) G.setHat(!G.hat); if (e.code === 'KeyB') setGlow(!bloom.enabled); if (e.code === 'KeyM') ui.toast(toggleMute() ? '소리 끔' : '소리 켬', 1); if (e.code === 'Escape' && G.panel) setPanel(false); });
 addEventListener('keyup', e => K[e.code] = 0); addEventListener('blur', () => { for (const k in K) K[k] = 0; });
 const cv = $('c'), lockPtr = () => { if (!touch) try { cv.requestPointerLock()?.catch?.(() => 0); } catch { } };
 document.addEventListener('pointerlockchange', () => locked = document.pointerLockElement === cv);
@@ -136,8 +138,9 @@ function updateClones(dt) {
   if (o.t > 1.4) { sfx('boom'); fx.ring(o.c, 6.5, .9); fx.ring(o.c, 4, .6); fx.burst(o.c.clone().setY(o.c.y + .6), 130, 11, { g: 2, life: .9, size: .2 }); dust(o.c, 40); for (let i = 0; i < 8; i++) fx.beam(o.c.clone().setY(o.c.y + .9), i * PI / 4, 5.5, .5); G.shake = .4; G.stop = .1; fx.flash(o.c.clone().setY(o.c.y + 1.5), 50); for (const e of G.enemies) if (!e.dead && hypot(e.pos.x - o.c.x, e.pos.z - o.c.z) < 6) strike(e, 2.6, 11, V(e.pos.x - o.c.x, 0, e.pos.z - o.c.z).normalize()); G.octo = null; }
 }
 G.clones = [];
-const jd = jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts: () => ghostParts(), groundAt, colliders, scene }); G.jade = jd; const sm = smoke({ G, hero, fx, sfx, strike, dust, chest, dirOf, groundAt, scene, model: () => model }); G.smoke = sm; const th = thread({ G, hero, fx, sfx, strike, dust, chest, dirOf, groundAt, scene, model: () => model }); G.thread = th;
+const jd = jade({ G, hero, fx, sfx, strike, dust, chest, dirOf, ghosts: () => ghostParts(), groundAt, colliders, scene }); G.jade = jd; const sm = smoke({ G, hero, fx, sfx, strike, dust, chest, dirOf, groundAt, scene, model: () => model }); G.smoke = sm; const th = thread({ G, hero, fx, sfx, strike, dust, chest, dirOf, groundAt, scene, model: () => model }); G.thread = th; const ar = arts({ G, hero, fx, sfx, strike, dust, chest, dirOf, groundAt, scene, model: () => model }); G.arts = ar;
 function cast() {
+  if (hero.clip.art) return ar.cast(hero.clip);
   if (hero.clip.rift || hero.clip.grove) return jd.cast(hero.clip); if (hero.clip.smoke || hero.clip.lotus) return sm.cast(hero.clip); if (hero.clip.thread || hero.clip.web || hero.clip.hook) return th.cast(hero.clip);
   const d = dirOf(hero.yaw), far = V(hero.pos.x + d.x * 6, 0, hero.pos.z + d.z * 6), t0 = hero.target;
   if (hero.clip === CLIPS.clones) { sfx('skill'); const c = t0 && !t0.dead && t0.pos.distanceTo(hero.pos) < 11 ? t0.pos.clone() : far; for (const [i, a] of [[0, -.95], [1, .95], [2, 0]]) { const y = hero.yaw + a, f = hero.pos.clone().add(V(sin(y) * (i < 2 ? 1.7 : .4), 0, cos(y) * (i < 2 ? 1.7 : .4))), v = c.clone().sub(f).setY(0), l = v.length(); f.y = groundAt(f.x, f.z) + max(0, hero.pos.y - groundAt(hero.pos.x, hero.pos.z)); const to = f.clone().addScaledVector(v.normalize(), max(4.5, l + 2)); to.y = groundAt(to.x, to.z); sendClone(f, to, .85, 1.2, 4); } G.shake = .08; dust(hero.pos, 14); return; }
@@ -204,7 +207,7 @@ function step(dt) {
   model.bladePoints(bA, bB); fx.trail(!!h.clip && model.armed && !h.clip?.ult && h.clipT < (h.clip.trail ?? h.clip.dur * .75), bA, bB, dt);
   for (const e of G.enemies) e.g.visible = !G.panel && !(e.dead && e.deadT > 1.3); // 장비창에서는 캐릭터만 보이게
   if (!G.panel && G.started) for (const e of G.enemies) e.update(dt, G); else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = 0;
-  updateShots(dt); updateClones(dt); jd.update(dt); sm.update(dt); th.update(dt); for (const e of G.enemies) e.close = hypot(e.pos.x - cam.position.x, e.pos.z - cam.position.z) < 3.7; if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
+  updateShots(dt); updateClones(dt); jd.update(dt); sm.update(dt); th.update(dt); ar.update(dt); for (const e of G.enemies) e.close = hypot(e.pos.x - cam.position.x, e.pos.z - cam.position.z) < 3.7; if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
 }
 var gp; function ghostParts() { if (!gp) { gp = []; model.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.visible) gp.push([o, false]); }); model.dyn.forEach(o => gp.push([o, true])); } return gp.filter(([o]) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }); }
 let ptrDown = false; addEventListener('pointerup', e => { if (K.atk === e.pointerId) K.atk = 0; }); addEventListener('pointerdown', () => ptrDown = true, true); cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) K.atk = e.pointerId; });
