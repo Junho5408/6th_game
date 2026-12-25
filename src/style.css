@@ -90,3 +90,5 @@ body.touch #btns{gap:12px;right:18px;bottom:18px;display:grid;grid-template-colu
 #hat{background:rgba(246,239,230,.12);color:var(--ink)}
 @media(max-height:480px){#hint{bottom:96px;font-size:13px}#card{top:20%}#talk>div{min-height:84px;bottom:16px}#talk p{font-size:17px}#cover p{font-size:40px}}
 @media(max-width:640px){#hint{bottom:220px}#subt{bottom:240px}#talk>div{bottom:40px}}
+#panel:not(:has([data-t="s"].on)) #feel{display:none}
+@media(max-height:480px){#sinfo{margin:2px 0 6px;min-height:20px;font-size:13px!important}#go{margin:8px 0 2px}#more{margin-bottom:6px;gap:2px 16px}#more button{font-size:15px}}
