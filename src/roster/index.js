@@ -46,4 +46,13 @@ export const ROSTER = [
       { id: 'yahaeng', name: '야행복', hanja: '夜行服', stars: 5, hp: 260, def: 32, speed: 1.14, desc: '밤길용 먹빛 저고리. 목도리만은 양보하지 못한다.', passive: '이동 속도 +14%', robe: 0x24202c, inner: 0xd8ccd0, trim: 0xc9a08c, sash: 0x9c4a68, pants: 0x4c4658, leather: 0x3a2c30, hem: 0xff6aa8, hem2: 0xa02a8a },
       { id: 'suhyang', name: '수향의', hanja: '水鄕衣', stars: 4, hp: 220, def: 28, speed: 1.1, desc: '물가 마을의 쪽빛 나들이옷.', passive: '이동 속도 +10%', robe: 0x2c4a5c, inner: 0xdcdcd4, trim: 0xb8a878, sash: 0xb8763a, pants: 0x46505a, leather: 0x3c342e, hem: 0x5ad0e0, hem2: 0x4a5ad0 },
     ], load: () => mod(import('./soso.js')) },
+  { id: 'ryeonga', name: '령아', hanja: '鈴兒', title: '방울 무녀', desc: '검은 안개 속에서 남들이 듣지 못하는 소리를 듣는다. 방울로 답하고, 달래서 보낸다.', e: '진혼령', q: ['천령강림', '天鈴降臨'], icon: '鈴', face: { hair: '#4e4560', robe: '#e4deea', trim: '#d0b070' },
+    weapons: [
+      { id: 'cheonryeong', icon: 'staff', name: '천령장', hanja: '天鈴杖', stars: 5, atk: 100, cr: .12, cd: .15, regen: .4, desc: '여섯 방울이 서로 다른 음으로 우는 지팡이.', passive: '타격 시 기력 크게 회복', core: 0xfcf4ff, mid: 0xb07cff, edge: 0x5a48d8, blade: 0xe8dcf8 },
+      { id: 'geumeum', icon: 'staff', name: '금음장', hanja: '金音杖', stars: 4, atk: 90, cr: .10, cd: .15, desc: '맑은 쇳소리로 길을 여는 지팡이.', passive: '고르게 강하다', core: 0xfffbe8, mid: 0xf4c860, edge: 0xc07a3a, blade: 0xf0e4c8 },
+    ],
+    armors: [
+      { id: 'baekryeong', name: '백령의', hanja: '白鈴衣', stars: 5, hp: 380, def: 46, speed: 1.03, desc: '의식 때 입는 흰 겉옷과 연보라 치마.', passive: '균형 잡힌 방어', robe: 0xdcd6e0, inner: 0xe8e2ea, trim: 0xc0a060, sash: 0x54466e, pants: 0x8e84a6, leather: 0x4a3a62, hem: 0xb07cff, hem2: 0x5a48d8 },
+      { id: 'hongmu', name: '홍무복', hanja: '紅巫服', stars: 4, hp: 300, def: 36, speed: 1.06, desc: '큰 굿판에서 입는 붉은 치마.', passive: '이동 속도 +6%', robe: 0xe0dad2, inner: 0xe8e2da, trim: 0xc8a050, sash: 0x3c3848, pants: 0x9a3430, leather: 0x3a2c34, hem: 0xf4c860, hem2: 0xc07a3a },
+    ], load: () => mod(import('./ryeonga.js')) },
 ];
