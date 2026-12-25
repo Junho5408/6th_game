@@ -25,9 +25,9 @@ const HURT = { spine: [-.3, .25, 0], chest: [-.25, .15, 0], head: [.3, -.1, .1],
 export class Foe {
   constructor(scene, type, x, z, lv, def) {
     const T = FOES[type], P = power(type, lv); this.def = def; this.type = type; this.lv = lv; this.name = T.name; this.elite = T.elite; this.maxHp = P.hp; this.atk = P.atk; this.exp = P.exp; this.maxPoise = this.poise = T.poise; this.accent = T.accent; this.pal = palOf(T.accent); this.scale = def.scale; this.home = V(x, 0, z); this.leash = def.leash || 15; this.sight = def.sight || (T.elite ? 13 : 12); this.phase = 1; this.rate = 1; this.noRespawn = false;
-    this.hitY = def.hitY ?? 1.15 * def.scale; this.barY = def.barY ?? 2.05 * def.scale; this.radius = def.radius ?? .38 * def.scale;
+    this.hitY = def.hitY ?? 1.15 * def.scale; this.barY = def.barY ?? 2.05 * def.scale; this.radius = def.radius ?? .38 * def.scale; this.headY = def.headY ?? 1.52 * def.scale;
     this.g = new THREE.Group(); this.g.rotation.order = 'YXZ'; scene.add(this.g); this.b = new THREE.Group(); this.g.add(this.b); this.b.scale.setScalar(def.scale); this.U = newU(T.accent); this.build(); this.lines = [this.rig?.out].filter(Boolean);
-    this.pos = V(); this.v = V(); this.mv = V(); this.prev = V(); this.kick = { x: 0, z: 0, vx: 0, vz: 0 }; this.names = def.names || [...JN, ...(def.pole ? ['hR', 'wp'] : []), ...(def.more || [])]; { const o = def.idle(this, 0); this.cur = {}; for (const j of this.names) this.cur[j] = [...(o[j] || Z3)]; } this.cw = 0; this.gp = Math.random(); this.side = Math.random() < .5 ? 1 : -1; this.used = {}; this.mem = {}; this.spawn();
+    this.pos = V(); this.v = V(); this.mv = V(); this.prev = V(); this.kick = { x: 0, z: 0, vx: 0, vz: 0 }; this.names = def.names || [...JN, ...(def.pole ? ['hR', 'wp'] : []), ...(def.more || [])]; { const o = def.idle(this, 0); this.cur = {}; for (const j of this.names) this.cur[j] = [...(o[j] || Z3)]; } this.cw = 0; this.gp = Math.random(); this.side = Math.random() < .5 ? 1 : -1; this.used = {}; this.mem = {}; this.spawn(); this.anim(.016, null); this.place();
   }
   build() { const k = this.def.kit(); this.rig = new Rig(k, this.U, this.b, this.def.cull || 2.6); this.def.sways?.(this.rig, this); }
   spawn() {
@@ -35,14 +35,16 @@ export class Foe {
   }
   /* ---------- 맞기 ---------- */
   hit(dmg, dir, force = 3) {
-    if (this.dead || this.hidden || this.inv > 0) return false; let d = dir || t1.set(0, 0, 0); const cut = this.broken > 0 ? null : this.def.guard?.(this, dmg, d, force); if (cut != null) dmg = cut; this.hp -= dmg; this.U.hit.value = 1; this.hurtT = .3; if (this.state === 'idle' || this.state === 'return') this.alert(); this.poiseT = 3.2;
-    const heavy = this.def.heavy || (this.elite ? .3 : 1), lx = d.x * cos(this.yaw) - d.z * sin(this.yaw), lz = d.x * sin(this.yaw) + d.z * cos(this.yaw), k = min(force, 9) * (this.elite ? .35 : .75); this.kick.vx += lz * k; this.kick.vz -= lx * k; if (cut == null) this.v.addScaledVector(d, force * heavy);
+    if (this.dead || this.immune) return false; const d = dir || t1.set(0, 0, 0); this.hp -= dmg; this.U.hit.value = 1; this.hurtT = .3; if (this.state === 'idle' || this.state === 'return') this.alert();
+    const heavy = this.def.heavy || (this.elite ? .3 : 1), lx = d.x * cos(this.yaw) - d.z * sin(this.yaw), lz = d.x * sin(this.yaw) + d.z * cos(this.yaw), k = min(force, 9) * (this.elite ? .35 : .75); this.kick.vx += lz * k; this.kick.vz -= lx * k; this.v.addScaledVector(d, force * heavy);
     if (this.hp <= 0) { if (this.elite && this.phase === 1 && this.def.phases) { this.hp = 1; } else { this.die(); return true; } }
-    if (this.broken <= 0 && this.state !== 'phase') {
-      this.poise -= 4 + force * 2; if (this.poise <= 0) { this.poise = 0; this.stop(); this.broken = this.def.brokenT || (this.elite ? 4.2 : 2.2); this.state = 'broken'; this.G?.onBreak?.(this); this.G?.fx?.ring(t2.copy(this.pos).clone(), 1.6 * this.scale, .5, this.pal); say('shatter'); this.def.onBreak?.(this); }
-      else if (!this.elite && cut == null && force > 5 && !this.A?.armor && !(this.air > .3)) { this.stop(); this.stagger = .5; this.state = 'chase'; this.cd = max(this.cd, .6); }
-    } return false;
+    if (this.broken <= 0 && this.state !== 'phase' && !this.elite && force > 5 && !this.A?.armor && !(this.air > .3)) { this.stop(); this.stagger = .5; this.state = 'chase'; this.cd = max(this.cd, .6); } return false;
   }
+  get immune() { return this.hidden || this.inv > 0; }
+  // 막기: 0이면 완전히 막은 것. 본체가 자세 수치만 깎는다
+  guard(way, mult = 1) { if (this.dead || this.broken > 0 || !this.def.guard) return 1; const k = this.def.guard(this, way, mult) ?? 1; if (k < 1) { this.kick.vx -= 3; if (this.state === 'idle' || this.state === 'return') this.alert(); say('shieldhit'); } return k; }
+  // 자세가 무너졌다. broken 시간과 회복은 본체가 센다
+  onBreak() { if (this.dead) return; this.stop(); this.state = 'broken'; this.stagger = 0; this.air = min(this.air, .6); this.sink = 0; this.hidden = false; this.fade = 0; say('shatter'); this.def.onBreak?.(this); }
   die() { this.dead = true; this.deadT = 0; this.stop(); this.broken = 0; this.state = 'dead'; this.U.warn.value = 0; this.hidden = false; say('foedie'); this.def.onDie?.(this); }
   alert() { this.state = 'chase'; this.cd = max(this.cd, .5); for (const e of this.G?.enemies || []) if (e !== this && !e.dead && e.state === 'idle' && e.home.distanceTo(this.home) < 10) { e.state = 'chase'; e.cd = max(e.cd, .9 + Math.random()); } }
   stop() { if (this.A) { this.A.stop?.(this, this.G); this.A = null; } this.did = true; this.U.warn.value = 0; }
@@ -77,12 +79,13 @@ export class Foe {
   update(dt, G) {
     this.G = G; if (dt <= 0) return; dt = min(dt, .05); this.clock = (this.clock || 0) + dt; const h = G.hero, d = V(h.pos.x - this.pos.x, 0, h.pos.z - this.pos.z), dist = d.length(), U = this.U; if (dist > 1e-4) d.divideScalar(dist); else d.set(0, 0, 1); this.dist = dist; this.t += dt; U.hit.value = max(0, U.hit.value - dt * 6); this.hurtT -= dt; this.inv = max(0, this.inv - dt); const K = this.kick; for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) { K[v] += (-K[p] * 170 - K[v] * 15) * dt; K[p] = clamp(K[p] + K[v] * dt, -.5, .5); }
     this.prev.copy(this.pos);
-    if (this.dead) { this.deadT += dt; const E = this.def.dieT || 1.3; U.dis.value = smooth(this.def.dieAt || .4, E, this.deadT); U.gk.value = max(0, 1 - this.deadT * .8) + (this.deadT < .15 ? 1.5 : 0); this.air = max(0, this.air - dt * 5); this.pos.addScaledVector(this.v, dt); this.v.multiplyScalar(Math.exp(-5 * dt)); this.g.visible = this.deadT <= E; this.gone = this.deadT > E; if (!this.gone) { this.embers(G, dt); this.mv.set(0, 0, 0); this.anim(dt, G); } if (this.deadT > 9 && dist > 6 && !this.noRespawn) this.spawn(); this.place(0); return; }
-    if (this.appear > 0) this.appear -= dt * .9; U.dis.value = max(0, this.appear, this.fade); this.cd -= dt; this.stagger -= dt; const seen = this.look(G, dt); if ((this.poiseT -= dt) < 0 && this.broken <= 0) this.poise = min(this.maxPoise, this.poise + this.maxPoise * .22 * dt);
+    if (this.dead) { this.deadT += dt; const E = this.def.dieT || 1.3; U.dis.value = smooth(this.def.dieAt || .4, E, this.deadT); U.gk.value = max(0, 1 - this.deadT * .8) + (this.deadT < .15 ? 1.5 : 0); this.air = max(0, this.air - dt * 5); this.pos.addScaledVector(this.v, dt); this.v.multiplyScalar(Math.exp(-5 * dt)); this.g.visible = this.deadT <= E; this.gone = this.deadT > E; if (!this.gone) { this.embers(G, dt); this.mv.set(0, 0, 0); this.anim(dt, G); } if (this.deadT > 9 && dist > 6 && !this.noRespawn) this.spawn(); this.place(); return; }
+    if (this.appear > 0) this.appear -= dt * .9; U.dis.value = max(0, this.appear, this.fade); this.cd -= dt; this.stagger -= dt; const seen = this.look(G, dt);
     const want = t3.set(0, 0, 0); let face = d, turn = 7; const hd = hypot(h.pos.x - this.home.x, h.pos.z - this.home.z), D = this.def;
-    if (this.broken > 0) { this.broken -= dt; turn = 0; if (this.broken <= 0) { this.broken = 0; this.poise = this.maxPoise; this.state = 'chase'; this.cd = .5; D.onRise?.(this, G); } }
+    if (this.broken > 0) { turn = 0; this.state = 'broken'; this.air = max(0, this.air - dt * 6); }
+    else if (this.state === 'broken') { this.state = 'chase'; this.cd = .5; D.onRise?.(this, G); }
     else if (this.stagger > 0) turn = 2;
-    else if (D.phases && this.phase === 1 && this.hp < this.maxHp * .5 && !(this.air > 0) && this.state !== 'phase') { this.stop(); this.state = 'phase'; this.at = 0; this.phase = 2; this.inv = D.phaseT || 2; this.hp = max(this.hp, this.maxHp * .3); this.poise = this.maxPoise; G.onPhase?.(this); say('phase'); D.onPhase?.(this, G); this.rate = D.rate2 || 1.12; }
+    else if (D.phases && this.phase === 1 && this.hp < this.maxHp * .5 && !(this.air > 0) && this.state !== 'phase') { this.stop(); this.state = 'phase'; this.at = 0; this.phase = 2; this.inv = D.phaseT || 2; this.hp = max(this.hp, this.maxHp * .3); this.poise = this.maxPoise; this.broken = 0; G.onPhase?.(this); say('phase'); D.onPhase?.(this, G); this.rate = D.rate2 || 1.12; }
     else if (this.state === 'phase') { this.at += dt; D.phaseTick?.(this, G, dt); if (this.at > (D.phaseT || 2)) { this.state = 'chase'; this.cd = .4; } }
     else if (this.A) { this.runAttack(dt, G, d, dist); turn = 0; }
     else if (this.state === 'idle') {
@@ -95,7 +98,7 @@ export class Foe {
     }
     const ac = 1 - Math.exp(-(D.accel || 7) * dt); this.mv.lerp(want, ac); if (turn) this.yaw += angDiff(this.yaw, atan2(face.x, face.z)) * min(1, dt * turn * (D.turn || 1));
     this.pos.addScaledVector(this.mv, dt).addScaledVector(this.v, dt); this.v.multiplyScalar(Math.exp(-6 * dt)); if (this.air < 1 && !this.hidden && !D.ghost) G.collide?.(this.pos, this.radius * .92, this); this.bound();
-    this.anim(dt, G); this.place(0);
+    this.anim(dt, G); this.place();
   }
   bound() { const dx = this.pos.x - this.home.x, dz = this.pos.z - this.home.z, l = hypot(dx, dz), R = this.leash + 1; if (l > R) { this.pos.x = this.home.x + dx * R / l; this.pos.z = this.home.z + dz * R / l; } if (!(this.pos.x === this.pos.x && this.pos.z === this.pos.z)) this.pos.copy(this.home); }
   embers(G, dt) { if (this.deadT < .3 || Math.random() > dt * 50) return; for (let i = 0; i < (this.elite ? 5 : 2); i++) G.fx?.p(t1.set(this.pos.x + (Math.random() - .5) * .9 * this.scale, this.pos.y + Math.random() * 1.6 * this.scale, this.pos.z + (Math.random() - .5) * .9 * this.scale), t2.set((Math.random() - .5) * .8, 1 + Math.random() * 1.6, (Math.random() - .5) * .8), 1, .13, i % 2 ? this.pal.B : this.pal.C, { g: -1 }); }
@@ -125,9 +128,10 @@ export class Foe {
   pole(C, o) { const R = this.rig, d = R.kit.d, k = R.kit.i, D = this.def; R.reach('shR', 'elR', t1.set(...C.hR).clone(), d.ua, d.fa, t2.set(-.8, -1, -.5), -1); R.J.wrR.quaternion.copy(R.qw[k.elR]).invert().multiply(QA.setFromEuler(EA.set(...C.wp, 'YXZ'))); R.fk(k.wrR, k.wrR + 1); const w = this.gw = damp(this.gw ?? 1, o.grip, 12, .016); this.gripL(D.gripZ ?? .5, w); }
   // 두 손 잡기: 왼손을 오른손 무기의 자루에 붙인다
   gripL(z, w = 1, x = 0) { if (w < .05) return; const R = this.rig, d = R.kit.d; if (w < 1) { QB.copy(R.J.shL.quaternion); QC.copy(R.J.elL.quaternion); } R.at('wrR', t1, x, -.05, z); R.reach('shL', 'elL', t1.clone(), d.ua, d.fa, t2.set(.7, -1, -.35), -1); if (w < 1) { R.J.shL.quaternion.slerp(QB, 1 - w); R.J.elL.quaternion.slerp(QC, 1 - w); R.fk(R.kit.i.shL, R.kit.i.wrL + 1); } else { const i = R.kit.i.wrL; R.fk(i, i + 1); } }
-  place(b) {
+  place(b) { // 본체가 b를 넘기면(이야기·창이 열린 동안) 제자리에서 숨만 쉰다
+    if (b !== undefined) { const n = performance.now() / 1000, dt = clamp(n - (this.rt || n), 0, .05); this.rt = n; if (!this.dead && dt) { this.t += dt; this.appear = 0; this.mv.multiplyScalar(.8); this.v.set(0, 0, 0); this.anim(dt, this.G); } }
     const ln = this.U.dis.value < .05 && !this.close && !this.hidden; if (ln !== this.ln) { this.ln = ln; this.lines.forEach(o => o.visible = ln); } const y = groundAt(this.pos.x, this.pos.z); this.gy = damp(this.gy ?? y, y, 14, .016); if (abs(this.gy - y) > 1.5) this.gy = y; this.pos.y = this.gy + this.air; const bob = this.def.float ? sin(this.t * 1.9 + this.home.x) * this.def.float : 0, j = this.hurtT > .18 && !this.dead ? (Math.random() - .5) * .05 : 0;
-    this.g.position.set(this.pos.x + j, this.pos.y + b * 0 + bob + (this.sink || 0), this.pos.z); this.g.rotation.y = this.yaw + (this.twist || 0); if (this.rig) this.rig.mesh.castShadow = this.U.dis.value < .5;
+    this.g.position.set(this.pos.x + j, this.pos.y + bob + (this.sink || 0), this.pos.z); this.g.rotation.y = this.yaw + (this.twist || 0); if (this.rig) this.rig.mesh.castShadow = this.U.dis.value < .5;
   }
   tip(out, z = 1, bone = 'wrR', x = 0, y = -.05) { return this.rig.world(bone, out, x, y, z); }
   dispose() { this.g.removeFromParent(); this.rig?.dispose(); this.def.dispose?.(this); }
