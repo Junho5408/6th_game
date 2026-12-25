@@ -25,7 +25,7 @@ python3 -m http.server 8000
 | E / Q | 기술 / 오의 |
 | 1 ~ 4 | 동료와 교대. 싸움 중에는 들어오며 한 번 크게 벱니다 |
 | R / F | 환약 / 상자 열기 |
-| Tab / C | 적 고정 / 봇짐(인물, 무기, 방어구, 지도, 설정) |
+| Tab / C | 적 고정 / 봇짐(인물, 무기, 옷, 지도, 설정) |
 | M / B / Esc | 소리 / 빛 번짐 / 대화 건너뛰기, 설정 |
 
 휴대폰은 가로 화면에서 왼쪽을 끌어 이동하고 오른쪽을 끌어 둘러봅니다.
@@ -73,6 +73,22 @@ python3 -m http.server 8123
 
 ```bash
 node tools/review/shots.js hongyeon shots
+```
+
+화면 UI와 문구는 AI가 찍어낸 듯한 느낌만 따로 보는 검수 에이전트(`.claude/agents/ui-reviewer.md`)가 함께 봅니다. PC는 `pc`, 휴대폰 가로와 세로는 `m`, `tall`로 찍습니다.
+
+```bash
+node tools/review/ui.js ui_shots pc
+```
+
+인물이나 장비 모양이 바뀌면 봇짐 그림(`art/`)도 다시 찍습니다.
+
+```bash
+node tools/icons/shoot.js icons unhwi
+```
+
+```bash
+python3 tools/icons/pack.py icons
 ```
 
 ## 캐릭터 모델
