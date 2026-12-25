@@ -37,4 +37,13 @@ export const ROSTER = [
       { id: 'hwangsa', name: '황사포', hanja: '黃沙袍', stars: 5, hp: 640, def: 88, speed: .98, desc: '모래빛 장포. 팔은 진작에 뜯어 버렸다.', passive: '아주 단단하다', robe: 0x755a36, inner: 0x2c2624, trim: 0xb98f48, sash: 0x7a3420, pants: 0x3a302a, leather: 0x46301f, hem: 0xf4b02c, hem2: 0xb0601c },
       { id: 'pyosa', name: '표사복', hanja: '鏢師服', stars: 4, hp: 460, def: 60, speed: 1.05, desc: '표국 사람들이 입는 쪽빛 겉옷.', passive: '이동 속도 +5%', robe: 0x3c4c5c, inner: 0x2a2422, trim: 0xa89468, sash: 0x8a5a2a, pants: 0x35302c, leather: 0x3a2c24, hem: 0xc88a5a, hem2: 0x6a4a8a },
     ], load: () => mod(import('./gangmu.js')) },
+  { id: 'soso', name: '소소', hanja: '素素', title: '수상 시장의 소매치기', desc: '물 위의 시장에서 자란 아가씨. 훔친 것은 꼭 더 필요한 사람 주머니에서 발견된다.', e: '월영질주', q: ['백화난무', '百花亂舞'], icon: '素', face: { hair: '#2a2632', robe: '#2c2836', trim: '#e07aa0' },
+    weapons: [
+      { id: 'hwajeop', icon: 'dagger', name: '화접쌍도', hanja: '花蝶雙刀', stars: 5, atk: 92, cr: .24, cd: .20, desc: '나비 날개처럼 휜 한 쌍의 단검.', passive: '치명타에 아주 능하다', core: 0xfff0f6, mid: 0xff6aa8, edge: 0xa02a8a, blade: 0xe6e0e6 },
+      { id: 'mureung', icon: 'dagger', name: '물비늘', hanja: '水鱗雙刀', stars: 4, atk: 82, cr: .14, cd: .05, regen: .4, desc: '등불 비친 강물처럼 번득인다.', passive: '타격 시 기력 회복', core: 0xf0ffff, mid: 0x5ad0e0, edge: 0x4a5ad0, blade: 0xd8eaf0 },
+    ],
+    armors: [
+      { id: 'yahaeng', name: '야행복', hanja: '夜行服', stars: 5, hp: 260, def: 32, speed: 1.14, desc: '밤길용 먹빛 저고리. 목도리만은 양보하지 못한다.', passive: '이동 속도 +14%', robe: 0x24202c, inner: 0xd8ccd0, trim: 0xc9a08c, sash: 0x9c4a68, pants: 0x4c4658, leather: 0x3a2c30, hem: 0xff6aa8, hem2: 0xa02a8a },
+      { id: 'suhyang', name: '수향의', hanja: '水鄕衣', stars: 4, hp: 220, def: 28, speed: 1.1, desc: '물가 마을의 쪽빛 나들이옷.', passive: '이동 속도 +10%', robe: 0x2c4a5c, inner: 0xdcdcd4, trim: 0xb8a878, sash: 0xb8763a, pants: 0x46505a, leather: 0x3c342e, hem: 0x5ad0e0, hem2: 0x4a5ad0 },
+    ], load: () => mod(import('./soso.js')) },
 ];
