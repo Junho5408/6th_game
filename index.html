@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>운검록 액션 테스트</title>
-<meta name="claude:search" content="무협 검사를 직접 조작하는 3인칭 3D 액션 게임 프로토타입. 단풍 숲과 비무대에서 5연격, 검기, 만검귀종, 경공을 쓰고 무기와 방어구를 바꿔 입는다. 원신풍 카툰 렌더링 오픈월드 액션 RPG 테스트판. Wuxia swordsman third-person anime action demo in three.js.">
+<title>운검록</title>
+<meta name="claude:search" content="무협 3인칭 액션 RPG. 여섯 장의 이야기, 여섯 지역, 열두 명의 인물. 브라우저에서 바로 한다. Wuxia third-person anime action RPG in the browser, three.js.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&display=swap">
 <link rel="stylesheet" href="src/style.css">
@@ -12,15 +12,18 @@
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
-  <section id="me"><h2 id="cname">운휘 <small>구름을 베는 검</small></h2><div class="bar hp"><i id="hpL"></i><i id="hp"></i><span id="hpT"></span></div><div class="bar st"><i id="st"></i></div><p id="gear"></p></section>
-  <section id="quest"><h3>검은 안개의 비무대</h3><p>그림자 무사 처치 <b id="kc">0</b>/5</p><p>흑풍 검귀 처치 <b id="bc">0</b>/1</p></section>
+  <section id="me"><h2 id="cname">운휘 <small>구름을 베는 검</small></h2><div class="bar hp"><i id="hpL"></i><i id="hp"></i><span id="hpT"></span></div><div class="bar st"><i id="st"></i></div><p id="gear"></p><p id="lvl"><span id="lv"></span><i><u id="xp"></u></i></p></section>
+  <section id="quest"><h3 id="qh"></h3><p><span id="qg"></span> <b id="qn"></b></p></section>
   <nav id="party" aria-label="인물 바꾸기"></nav>
   <canvas id="map" width="300" height="300"></canvas>
-  <div id="boss" hidden><b>흑풍 검귀</b><div class="bar"><i id="bh"></i></div></div>
+  <div id="boss" hidden><b id="bname"></b><div class="bar"><i id="bh"></i></div><div class="bar poise"><i id="bp"></i></div></div>
   <div id="combo"><b></b><span>연격</span></div>
   <div id="float"></div>
   <div id="cross"></div>
+  <div id="way" hidden><i></i><span></span></div>
   <div id="btns">
+    <button id="bAct" hidden aria-label="살펴보기"><svg viewBox="0 0 24 24"><path d="M4 11h16v8H4zM4 11c0-4 3-6 8-6s8 2 8 6M12 11v3"/></svg><kbd>F</kbd></button>
+    <button id="bPill" aria-label="환약 먹기"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v8M8 13h8M9 4h6"/></svg><u>3</u><kbd>R</kbd></button>
     <button id="bGear" aria-label="장비창"><svg viewBox="0 0 24 24"><path d="M7 3 3 6l2 4 2-1v12h10V9l2 1 2-4-4-3-3 2h-4z"/></svg><kbd>C</kbd></button>
     <button id="bDash" aria-label="경공 회피"><svg viewBox="0 0 24 24"><path d="M3 8h9M2 12h7M4 16h6M13 5l7 7-7 7"/></svg><kbd>Shift</kbd></button>
     <button id="bJump" aria-label="도약"><svg viewBox="0 0 24 24"><path d="M6 14l6-7 6 7M6 20l6-7 6 7"/></svg><kbd>Space</kbd></button>
@@ -30,19 +33,23 @@
   </div>
   <div id="stick"><i></i></div>
   <div id="skillname"><b></b><span></span></div>
-  <div id="toast"></div><div id="vig"></div>
+  <div id="hint"></div><div id="card"><small></small><b></b><span></span></div><div id="subt"></div><div id="toast"></div><div id="vig"></div>
 </div>
 <aside id="panel" hidden>
-  <header><h2>장비</h2><button id="close" aria-label="닫기">닫기 <kbd>C</kbd></button></header>
-  <div id="tabs"><button data-t="c">인물</button><button data-t="w">무기</button><button data-t="a">방어구</button></div>
+  <header><h2>봇짐</h2><button id="close" aria-label="닫기">닫기 <kbd>C</kbd></button></header>
+  <div id="tabs"><button data-t="c">인물</button><button data-t="w">무기</button><button data-t="a">방어구</button><button data-t="m">지도</button><button data-t="s">설정</button></div>
   <div id="feel" role="group" aria-label="타격감 세기"><span>타격감</span><button>가볍게</button><button>보통</button><button>묵직하게</button></div>
   <div id="items"></div>
   <div id="detail"></div>
 </aside>
+<div id="talk" hidden><div><h3><b></b><small></small></h3><p></p></div><nav><button id="tauto">자동</button><button id="tskip">건너뛰기</button></nav></div>
+<div id="cover"><p id="ctip"></p><i><u id="cbar"></u></i></div>
+<section id="credits" hidden><div><h2>운검록</h2><p>안개가 걷힌 산문 앞에 찻잔이 여러 개 놓였다.<br>스승의 것, 사백의 것, 그리고 함께 걸어온 이들의 것.</p><p>이름을 불러 주는 사람이 있는 한 아무도 완전히 사라지지 않는다.</p><h4>쓴 것</h4><p>타일라, 벽하의 얼굴 바탕: “Taila (Original work)” by Partaevil, CC BY 4.0, 변형함<br>인물 바탕: VRoid 프로젝트 샘플 모델 (CC0)<br>그림 엔진: Three.js (MIT)</p><button id="cend">강호로 돌아가기</button></div></section>
 <main id="title">
-  <div><h1>운검록</h1><p>구름을 베는 검 — 액션 테스트판</p>
-  <button id="go" disabled>숲을 불러오는 중…</button> <button id="glow">빛 번짐 효과: 켬</button>
-  <dl id="keys"><div><dt>W A S D</dt><dd>이동 (Shift 꾹 = 경공 질주)</dd></div><div><dt>마우스</dt><dd>시점, 휠로 거리 조절</dd></div><div><dt>좌클릭</dt><dd>5연격</dd></div><div><dt>Shift</dt><dd>회피</dd></div><div><dt>Space</dt><dd>도약 → 2단 도약 → 꾹 눌러 활공</dd></div><div><dt>E / Q</dt><dd>기술 / 오의 (인물마다 달라요)</dd></div><div><dt>1 / 2 / 3 / 4</dt><dd>운휘 / 홍길동 / 타일라로 바꾸기</dd></div><div><dt>Tab / C</dt><dd>적 고정 / 장비창</dd></div><div><dt>M / B / Esc</dt><dd>소리 / 빛 번짐 / 커서 꺼내기</dd></div></dl>
+  <div><h1>운검록</h1><p>잊힌 이름을 부르러 가는 여섯 장의 강호 이야기</p>
+  <button id="go" disabled>숲을 불러오는 중…</button><p id="sinfo"></p>
+  <div id="more"><button id="new" hidden>처음부터</button><button id="free" hidden>연습장 <small>모두 열림</small></button><button id="glow">빛 번짐 효과: 켬</button></div>
+  <dl id="keys"><div><dt>W A S D</dt><dd>이동 (Shift 꾹 = 경공 질주)</dd></div><div><dt>마우스</dt><dd>시점, 휠로 거리 조절</dd></div><div><dt>좌클릭</dt><dd>5연격</dd></div><div><dt>Shift</dt><dd>회피</dd></div><div><dt>Space</dt><dd>도약 → 2단 도약 → 꾹 눌러 활공</dd></div><div><dt>E / Q</dt><dd>기술 / 오의 (인물마다 달라요)</dd></div><div><dt>1 ~ 4</dt><dd>동료와 교대 (들어오며 한 번 크게 벱니다)</dd></div><div><dt>R / F</dt><dd>환약 먹기 / 살펴보기</dd></div><div><dt>Tab / C</dt><dd>적 고정 / 봇짐 (인물·장비·지도)</dd></div><div><dt>M / B / Esc</dt><dd>소리 / 빛 번짐 / 커서 꺼내기</dd></div></dl>
   <p id="tkeys">왼쪽 화면을 끌어 이동하고, 오른쪽 화면을 끌어 시점을 돌립니다. 가로 화면을 권장해요.</p></div>
 </main>
 <script type="module" src="src/main.js"></script>
