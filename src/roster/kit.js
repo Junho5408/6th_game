@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { V, sin, cos, PI, max, min, abs, pow, lerp, clamp, smooth, damp, toon, mesh, lathe, Sweep, sweepGeo } from '../util.js';
 import { band } from '../look.js';
-import { surfaceOf } from '../body.js';
 import { Hero, Chain, Limb } from '../hero.js';
 import { PipeIK } from '../kiseru.js';
 import { gait } from '../gait.js';
@@ -122,8 +121,17 @@ export function tunic(H, puff, drop, mat, name = 'robe') {
   const p = g.attributes.position, n = g.attributes.normal; g.setAttribute('aO', new THREE.BufferAttribute(Float32Array.from(p.array), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), o = puff(abs(x), y, z, x); p.setXYZ(i, clamp(x + n.getX(i) * o, -WR, WR), y + n.getY(i) * o, z + n.getZ(i) * o); } weld(g); return B.add(g, mat, true, true);
 }
+// 몸 표면 찾기. body.js의 surfaceOf와 같은 답을 내지만, 가로로만 쏘므로 높이 칸마다 걸치는 삼각형만 본다
+export function skinAt(geo, REST) {
+  const P = geo.attributes.position.array, I = geo.index.array, H = .004, B = new Map(), spine = ['hips', 'spine', 'chest', 'upper', 'neck'].map(n => REST[n]);
+  for (let t = 0; t < I.length; t += 3) { const a = P[I[t] * 3 + 1], b = P[I[t + 1] * 3 + 1], c = P[I[t + 2] * 3 + 1]; for (let k = Math.floor(Math.min(a, b, c) / H), e = Math.floor(Math.max(a, b, c) / H); k <= e; k++) { const L = B.get(k); L ? L.push(t) : B.set(k, [t]); } }
+  return (y, a, off = 0) => { let i = 0; while (i < 3 && y > spine[i + 1].y) i++; const A = spine[i], C = spine[i + 1], z = A.z + (C.z - A.z) * max(0, Math.min(1, (y - A.y) / (C.y - A.y))), dx = sin(a), dz = cos(a); let best = Infinity;
+    for (const t of B.get(Math.floor(y / H)) || []) { const q = []; for (let e = 0; e < 3; e++) { const u = I[t + e] * 3, v = I[t + (e + 1) % 3] * 3, y0 = P[u + 1], y1 = P[v + 1]; if ((y0 > y) !== (y1 > y)) { const k = (y - y0) / (y1 - y0); q.push(P[u] + (P[v] - P[u]) * k, P[u + 2] + (P[v + 2] - P[u + 2]) * k - z); } }
+      if (q.length < 4) continue; const s0 = q[0] * dz - q[1] * dx, s1 = q[2] * dz - q[3] * dx; if ((s0 > 0) === (s1 > 0)) continue; const k = s0 / (s0 - s1), d = (q[0] + (q[2] - q[0]) * k) * dx + (q[1] + (q[3] - q[1]) * k) * dz; if (d >= 0 && d < best) best = d; }
+    const r = Math.min(best < Infinity ? best : .05, .19) + off; return V(dx * r, y, z + dz * r); };
+}
 export function bands(H, over, W) { // over: 얹을 저고리 메시
-  const { bodyR: B, AT } = H, base = H.mdl.geometry('robe'), at = H.at ||= surfaceOf(H.mdl.geometry('robe'), AT), L = [], p = over.geometry.attributes.position, n = over.geometry.attributes.normal; for (let i = 0; i < p.count; i++) if (p.getY(i) > W - .05 && abs(p.getX(i)) < .19) L.push(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i));
+  const { bodyR: B, AT } = H, base = H.mdl.geometry('robe'), at = H.at ||= skinAt(H.mdl.geometry('robe'), AT), L = [], p = over.geometry.attributes.position, n = over.geometry.attributes.normal; for (let i = 0; i < p.count; i++) if (p.getY(i) > W - .05 && abs(p.getX(i)) < .19) L.push(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i));
   const near = (x, y, z, C) => { let b = 9, k = 0; if (!C) { C = []; for (let i = 0; i < L.length; i += 6) if ((L[i] - x) ** 2 + (L[i + 1] - y) ** 2 + (L[i + 2] - z) ** 2 < .0025) C.push(i); return C; } for (const i of C) { const d = (L[i] - x) ** 2 + (L[i + 1] - y) ** 2 + (L[i + 2] - z) ** 2; if (d < b) { b = d; k = i; } } return b > 8 ? [1, 0, 0, 0] : [(x - L[k]) * L[k + 3] + (y - L[k + 1]) * L[k + 4] + (z - L[k + 2]) * L[k + 5], L[k + 3], L[k + 4], L[k + 5]]; };
   const lift = (sw, h) => { const { n, seg, pos } = sw, q = seg + 1, up = Array.from({ length: q }, () => []); for (let i = 0; i < n; i++) for (let j = 0, C = near(...pos.slice(i * q * 3 + 6, i * q * 3 + 9)); j < q; j++) { const k = (i * q + j) * 3, [d, x, y, z] = near(pos[k], pos[k + 1], pos[k + 2], C), l = max(0, h + .0034 * (1 + sin(j / seg * PI * 2)) - d); up[j].push([x * l, y * l, z * l]); }
     for (let i = 0; i < n; i++) for (let j = 0; j < q; j++) for (let c = 0; c < 3; c++) { let t = 0, w = 0; for (let e = -6; e <= 6; e++) { const u = up[j][i + e]; if (u) { const g = 7 - abs(e); t += u[c] * g; w += g; } } pos[(i * q + j) * 3 + c] += t / w; } sw.geo.computeVertexNormals(); return sw.geo; };
@@ -141,7 +149,7 @@ export const CROSS = (N, W) => [[N + .012, 2.7], [N + .012, 2.0], [N + .004, 1.3
 const IC = 64, IR = 19, OC = 61, OR = 22, GB = 'vec3 gP,gN;garment(gP,gN);transformed=gP;vNormal=normalize(normalMatrix*gN);transformedNormal=vNormal;';
 export const LAY = { vPars: GLSL_GARMENT + '\n', vBegin: GB };
 export function skirts(H, scene, W, inner, outer) {
-  const { AT, J } = H, at = H.at ||= surfaceOf(H.mdl.geometry('robe'), AT), Y0 = AT.hips.y - .02;
+  const { AT, J } = H, at = H.at ||= skinAt(H.mdl.geometry('robe'), AT), Y0 = AT.hips.y - .02;
   const shape = (y, a, off, fx, fz, hem) => { const s = clamp((Y0 - y) / (Y0 - hem)), c = smooth(Y0 - .01, Y0 + .06, y), ex = (.168 + off) + (fx - .168) * pow(s, .85), ez = (.112 + off) + (fz - .112) * pow(s, .8), p = V(sin(a) * ex, y, .004 + cos(a) * ez); return c > 0 ? p.lerp(at(min(y, W), a, off), c) : p; };
   const A = new Float32Array(IR * IC * 3), B = new Float32Array(OR * OC * 3), hi = inner.hem;
   for (let r = 0; r < IR; r++) for (let c = 0; c < IC; c++) { const t = r / (IR - 1), a = c / IC * PI * 2 - PI, he = typeof hi === 'function' ? hi(a) : hi, p = shape(lerp(W, he, t), a, (inner.off ?? .006) + (inner.wave ?? .006) * sin(a * 9) * t, inner.fx, inner.fz, min(he, .4)); A.set([p.x, p.y, p.z], (r * IC + c) * 3); }
