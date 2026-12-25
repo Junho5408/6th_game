@@ -16,6 +16,8 @@ function infect(root, U) {
     m.customProgramCacheKey = () => k + '|foe';
   });
 }
+// 싸움 거리에서 보이지 않는 작은 장식의 외곽선과 그림자를 덜어 그리는 횟수를 줄인다
+function trim(root) { const drop = []; root.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.userData.outline || !o.frustumCulled) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const r = g.boundingSphere.radius; if (r < .13) o.castShadow = false; if (r < .05) for (const c of o.children) if (c.userData.outline) drop.push(c); }); drop.forEach(c => c.removeFromParent()); }
 /* ---------- 검식을 이어 붙여 공격 하나로 ---------- */
 // segs: [검식 이름, 노려보는 시간, 다음으로 넘어가는 때(검식 시각)]
 export function chain(C, id, segs, o = {}) {
@@ -57,7 +59,7 @@ export class Duelist extends Foe {
     this.spec = spec; this.def.attacks = st.set(this.C);
   }
   build() {
-    const s = Duelist.next, m = this.model = new s.Model(this.g.parent); this.C = m.clips || BASE; if (s.gear) m.setGear(...s.gear); s.tune?.(m); m.setArmed(false); m.setArmed(true); if (s.scale) m.root.scale.setScalar(s.scale); infect(m.scene, this.U); this.out = []; m.scene.traverse(o => o.userData.outline && this.out.push(o)); this.cast = []; m.scene.traverse(o => o.isMesh && o.castShadow && this.cast.push(o));
+    const s = Duelist.next, m = this.model = new s.Model(this.g.parent); this.C = m.clips || BASE; if (s.gear) m.setGear(...s.gear); s.tune?.(m); m.setArmed(false); m.setArmed(true); if (s.scale) m.root.scale.setScalar(s.scale); infect(m.scene, this.U); trim(m.scene); this.out = []; m.scene.traverse(o => o.userData.outline && this.out.push(o)); this.cast = []; m.scene.traverse(o => o.isMesh && o.castShadow && this.cast.push(o));
     this.rig = { yaw: null, out: null, mesh: { set castShadow(v) { } }, dispose() { }, world: (n, out, a = 0, b = 0, c = 0) => m.J[n].localToWorld(out.set(a, b, c)) }; this.st = { phase: 0, armed: true, floor: 0, ground: groundAt, power: .35 };
   }
   spawn() { super.spawn(); this.lines = this.out; this.ln = undefined; if (this.model) { this.model.root.position.copy(this.pos); this.model.root.rotation.y = this.yaw; this.model.resetPhysics(); this.model.from = null; } }
