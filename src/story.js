@@ -6,7 +6,7 @@ export const SPEAK = { // 플레이어 인물이 아닌 말하는 이
 };
 export const CHAPTERS = [
   {
-    area: 'danpung', no: '제1장', name: '이름 없는 그림자', lv: 1, seal: '풍(風)의 봉인석',
+    area: 'danpung', no: '제1장', name: '이름 없는 그림자', lv: 1, seal: '풍의 봉인석',
     steps: [
       { say: [
         ['sys', '운검문. 구름을 베는 검이라 불리던 작은 문파.'],
@@ -54,7 +54,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    area: 'cheongjuk', no: '제2장', name: '대숲이 기억하는 것', lv: 3, seal: '목(木)의 봉인석',
+    area: 'cheongjuk', no: '제2장', name: '대숲이 기억하는 것', lv: 3, seal: '목의 봉인석',
     steps: [
       { say: [
         ['gildong', '청죽림이야. 원래는 바람 소리가 요란한 데인데.'],
@@ -94,7 +94,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    area: 'seolsan', no: '제3장', name: '얼음 아래의 맹세', lv: 5, seal: '수(水)의 봉인석',
+    area: 'seolsan', no: '제3장', name: '얼음 아래의 맹세', lv: 5, seal: '수의 봉인석',
     steps: [
       { say: [
         ['gildong', '춥다. 의적이고 뭐고 얼어 죽으면 그냥 시체야.', 'sad'],
@@ -132,7 +132,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    area: 'jeoksa', no: '제4장', name: '모래에 묻힌 문파', lv: 7, seal: '토(土)의 봉인석',
+    area: 'jeoksa', no: '제4장', name: '모래에 묻힌 문파', lv: 7, seal: '토의 봉인석',
     steps: [
       { say: [
         ['seorin', '덥다.', 'sad'],
@@ -174,7 +174,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    area: 'yeonhwa', no: '제5장', name: '등불 아래의 거짓말', lv: 9, seal: '화(火)의 봉인석',
+    area: 'yeonhwa', no: '제5장', name: '등불 아래의 거짓말', lv: 9, seal: '화의 봉인석',
     steps: [
       { say: [
         ['jeokbi', '시장이 물 위에 떠 있네. 기름 냄새, 분 냄새, 돈 냄새.'],
@@ -214,7 +214,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    area: 'heukcheon', no: '마지막 장', name: '이름을 부르다', lv: 11, seal: '금(金)의 봉인석',
+    area: 'heukcheon', no: '마지막 장', name: '이름을 부르다', lv: 11, seal: '금의 봉인석',
     steps: [
       { say: [
         ['ryeonga', '늦지 않았네요. 안개가 여러분 이야기를 하고 있었어요.'],

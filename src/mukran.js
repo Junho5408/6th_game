@@ -88,7 +88,7 @@ export class Mukran extends Hero {
   }
   setArmed(v) { if (this.armed === v) return; this.armed = v; this.bodyR.pose('R', [.90, .90, .93, .97], 1); this.bodyR.pose('L', v ? [.16, .22, .28, .34] : [.50, .56, .60, .62], v ? .25 : .75);
     THUMB.forEach((r, k) => this.J['Thumb' + k + 'R'].rotation.set(...r)); this.J.Thumb2R.scale.setScalar(.88); }
-  setGear(w, a) { const u = this.hemU; u.rimC.value.set(w.mid).lerp(new THREE.Color(1, 1, 1), .2); u.tr.value.set(a.trim); u.ink.value.set(a.robe); u.silk.value.set(a.sash); u.pale.value.set(a.inner); this.M.silver.color.set(a.trim); this.fanU.ink.value.set(w.edge); this.fanU.silk.value.set(w.mid); }
+  setGear(w, a) { const u = this.hemU; u.rimC.value.set(w.mid).lerp(new THREE.Color(1, 1, 1), .2); u.tr.value.set(a.trim); u.ink.value.set(a.robe); u.silk.value.set(a.sash); u.pale.value.set(a.inner); this.M.silver.color.set(a.trim); this.fanU.ink.value.set(w.edge); this.fanU.silk.value.set(w.mid); this.fanU.mo.value = w.id === 'wolsa' ? 1 : 0; }
   skinCloth(dt) { // 오른팔만 넓은 소매
     const J = this.J, A = this.arm.R, p = A.pts ||= Array.from({ length: 6 }, () => V()), v = this.sv ||= V(), w = this.sw ||= V(); J.shR.localToWorld(p[0].set(0, -.045, 0)); J.shR.localToWorld(p[1].set(0, -.080, 0)); J.shR.localToWorld(p[2].set(0, -.130, 0)); J.elR.localToWorld(p[3].set(0, 0, 0)); J.elR.localToWorld(p[4].set(0, -.105, 0)); J.wrR.localToWorld(p[5].set(0, .010, 0));
     { const b = clamp((.75 - v.subVectors(p[3], p[2]).normalize().dot(w.subVectors(p[4], p[3]).normalize())) * 1.1, 0, .75); if (b > 0) p[3].lerp(v.addVectors(p[2], p[4]).multiplyScalar(.5), b * .5); }

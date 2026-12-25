@@ -19,5 +19,6 @@ for f in sorted(glob.glob(sys.argv[1] + '/*.png')):
             s = int(max(w, h) * 1.1); im = Image.new('RGB', (s, s), PAPER); im.paste(c, ((s - w) // 2, (s - h) // 2), c)
             q = int(s * .60); k = n.split('.')[0]  # 긴 무기는 생김새가 드러나는 쪽을 크게: 칼은 자루, 창과 지팡이는 머리
             if k in ('unhwi', 'gildong', 'taila', 'byeokha'): im = im.crop((0, s - q, q, s))
-            elif k in ('seorin', 'ryeonga', 'hongyeon'): im = im.crop((s - q, 0, s, q))
+            elif k == 'hongyeon': im = im.crop((0, 0, q, q))
+            elif k in ('seorin', 'ryeonga'): im = im.crop((s - q, 0, s, q))
     im.resize((168, 168) if '.' in n else (208, 208), Image.LANCZOS).save(f'art/{n}.webp', quality=82, method=6)

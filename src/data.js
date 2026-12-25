@@ -18,7 +18,7 @@ export const ARMORS = [
     desc: '먹구름을 두른 듯한 검은 도포. 옷자락에 기운이 흐른다.', passive: '방어가 고르게 오른다',
     robe: 0x343c6b, inner: 0xe9e6ee, trim: 0x9db0de, sash: 0x3a4a92, under: 0x8d9ac6, mantle: 0x1c2146, pants: 0x262a45, hem: 0x3f7bff, hem2: 0x9440ff, plate: false },
   { id: 'baekhak', name: '백학의', hanja: '白鶴衣', stars: 4, hp: 120, def: 18, speed: 1.14,
-    desc: '학의 깃처럼 가벼운 흰 도포. 경공에 능한 이가 즐겨 입는다.', passive: '걸음이 크게 빨라진다',
+    desc: '흰 도포에 붉은 띠를 둘렀다. 학의 깃처럼 가벼워 경공에 좋다.', passive: '걸음이 크게 빨라진다',
     robe: 0xaaa6b4, inner: 0x9e2a38, trim: 0xc99a4e, sash: 0x9e2a38, under: 0xb7404c, mantle: 0x8a2230, pants: 0x4a3b46, hem: 0xff5c6e, hem2: 0xffb27a, plate: false },
   { id: 'jeokryong', name: '적룡갑', hanja: '赤龍甲', stars: 5, hp: 720, def: 95, speed: 0.95,
     desc: '용린을 엮어 어깨를 두른 전포. 무겁지만 든든하다.', passive: '생명력과 방어력이 크다',
