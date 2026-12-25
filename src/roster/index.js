@@ -28,4 +28,13 @@ export const ROSTER = [
       { id: 'jukyeop', name: '죽엽의', hanja: '竹葉衣', stars: 5, hp: 340, def: 42, speed: 1.08, desc: '댓잎을 본뜬 자락이 숲에 섞인다.', passive: '이동 속도 +8%', robe: 0x3a5230, inner: 0xd8d2bc, trim: 0xb9a468, sash: 0x5a6e42, pants: 0x39402e, leather: 0x5a3e2a, hem: 0x7ed24a, hem2: 0x2a8a4a },
       { id: 'danpung', name: '단풍의', hanja: '丹楓衣', stars: 4, hp: 260, def: 48, speed: 1.02, desc: '가을 숲에서 입는 사냥옷.', passive: '방어가 높다', robe: 0x7a4422, inner: 0xd6c8a8, trim: 0xc09a58, sash: 0x8a6a34, pants: 0x3a3028, leather: 0x3e2c22, hem: 0xf0a040, hem2: 0xb05020 },
     ], load: () => mod(import('./yeonri.js')) },
+  { id: 'gangmu', name: '강무', hanja: '姜武', title: '사막 표국의 권사', desc: '맡은 짐은 산이 막아도 나른다. 웃음소리가 주먹보다 먼저 도착하는 사내다.', e: '붕산격', q: ['금강진파', '金剛震破'], icon: '姜', face: { hair: '#4a3022', robe: '#8a6430', trim: '#c49a50' },
+    weapons: [
+      { id: 'geumgang', icon: 'fist', name: '금강권갑', hanja: '金剛拳甲', stars: 5, atk: 116, cr: .10, cd: .15, regen: .3, desc: '산줄기를 새긴 무쇠 권갑. 부딪칠수록 금빛이 돈다.', passive: '타격 시 기력 회복', core: 0xfff4c8, mid: 0xf4b02c, edge: 0xb0601c, blade: 0xf0d8a0, metal: 0xc49a50 },
+      { id: 'cheolsan', icon: 'fist', name: '철산권갑', hanja: '鐵山拳甲', stars: 4, atk: 100, cr: .05, cd: .15, desc: '장식을 덜어 낸 검은 쇠 권갑.', passive: '묵직하다', core: 0xf4f0ff, mid: 0xc88a5a, edge: 0x6a4a8a, blade: 0xd0c8c4, metal: 0x8e8a88 },
+    ],
+    armors: [
+      { id: 'hwangsa', name: '황사포', hanja: '黃沙袍', stars: 5, hp: 640, def: 88, speed: .98, desc: '모래빛 장포. 팔은 진작에 뜯어 버렸다.', passive: '아주 단단하다', robe: 0x755a36, inner: 0x2c2624, trim: 0xb98f48, sash: 0x7a3420, pants: 0x3a302a, leather: 0x46301f, hem: 0xf4b02c, hem2: 0xb0601c },
+      { id: 'pyosa', name: '표사복', hanja: '鏢師服', stars: 4, hp: 460, def: 60, speed: 1.05, desc: '표국 사람들이 입는 쪽빛 겉옷.', passive: '이동 속도 +5%', robe: 0x3c4c5c, inner: 0x2a2422, trim: 0xa89468, sash: 0x8a5a2a, pants: 0x35302c, leather: 0x3a2c24, hem: 0xc88a5a, hem2: 0x6a4a8a },
+    ], load: () => mod(import('./gangmu.js')) },
 ];
