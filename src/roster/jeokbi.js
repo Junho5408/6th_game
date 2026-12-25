@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as DATA from '../../model/jeokbi/jeokbi.js';
 import { V, sin, cos, PI, max, min, abs, pow, lerp, smooth, toon, mesh, sweepGeo } from '../util.js';
 import { loadModel } from '../body.js';
-import { Cast, P, ease, breathe, face, finish, canvas, ctex, BUMP, CREASE, dye, gear, forged, tunic, bands, CROSS, LAY, skirts, tail, hang, brace, wide, sleeves, bladeGeo, rod, tuft, legwear, mane, robe, blouse, silkO, leatherC, leatherO, f3 } from './kit.js';
+import { Cast, P, ease, breathe, face, finish, canvas, ctex, BUMP, CREASE, dye, gear, forged, tunic, bands, CROSS, LAY, skirts, tail, hang, brace, tame, wide, sleeves, bladeGeo, rod, tuft, legwear, mane, robe, blouse, silkO, leatherC, leatherO, f3 } from './kit.js';
 
 /* ---------- 자수: 치맛단의 불길(빨강)과 금 구름줄기(초록) ---------- */
 function fireTex() { const [c, g] = canvas(2048, 1024); const tongue = (x, h, w, b) => { g.beginPath(); g.moveTo(x - w, 1024); g.bezierCurveTo(x - w * 1.1, 1024 - h * .45, x + w * .5 * b, 1024 - h * .5, x + w * .35 * b, 1024 - h); g.bezierCurveTo(x + w * 1.1, 1024 - h * .62, x + w * .9, 1024 - h * .3, x + w, 1024); }; g.lineWidth = 6; for (let i = 0; i < 26; i++) { const x = i * 80 + 20, h = 190 + 150 * abs(sin(i * 2.3)), b = i % 2 ? 1 : -1; tongue(x, h, 58, b); g.fillStyle = 'rgba(255,0,0,.55)'; g.fill(); g.strokeStyle = '#0f0'; g.stroke(); tongue(x, h * .55, 30, -b); g.fillStyle = 'rgba(255,0,0,.95)'; g.fill(); }
@@ -92,7 +92,7 @@ export default class Jeokbi extends Cast {
   hairdo(scene, J) { // 정수리 뒤로 높이 묶고 금관과 비녀를 꽂는다
     const { M } = this, g = new THREE.Group(); g.position.set(0, .205, -.075); g.rotation.x = -.85; J.head.add(g); const S = (a, at) => mesh(a, M.metal, g, at);
     S(new THREE.CylinderGeometry(.030, .036, .030, 24, 1, true)); for (const [y, r] of [[.015, .031], [-.014, .036]]) S(new THREE.TorusGeometry(r, .0045, 8, 28).rotateX(PI / 2), [0, y, 0]); for (let i = 0; i < 5; i++) { const a = (i - 2) * .42 + PI * 0; S(sweepGeo([[sin(a) * .032, .010, cos(a) * .032], [sin(a) * .043, .034, cos(a) * .043], [sin(a) * .040, .060 - abs(i - 2) * .010, cos(a) * .040]], .0085, .003, V(sin(a), 0, cos(a)), 12, 6, u => 1 - u * .9)); } mesh(new THREE.OctahedronGeometry(.010).scale(1, 1.4, .8), M.gem, g, [0, .004, .038]);
-    mane(this, scene, [0, .235, -.105], { n: 11, len: .74, w: .038, t: .015, dir: [0, .15, -1], spread: .030, fan: .38 });
+    for (const c of mane(this, scene, [0, .235, -.105], { n: 11, len: .74, w: .038, t: .015, dir: [0, -.25, -1], spread: .030, fan: .38, o: { stiff: .26, air: .7 } })) tame(this, c, -.085, 1.15);
     { const c = J.head; for (const s of [-1, 1]) { mesh(sweepGeo([[s * .025, .205, -.060], [s * .085, .222, -.070], [s * .135, .250, -.085]], .0045, .0045, V(0, 0, 1), 16, 8, u => 1 - u * .5), M.metal, c); mesh(new THREE.OctahedronGeometry(.009).scale(1, 1.4, 1), M.gem, c, [s * .138, .252, -.086]); this.chains.push(tuft(scene, c, [s * .132, .244, -.084], .12, .0036, M.metal, { g: 15, air: .4, wf: u => u < .72 ? .35 + .3 * abs(sin(u * 30)) : 1.6 * sin(PI * min(1, (u - .72) / .28)) + .1 })); } }
   }
   skinCloth(dt) { wide(this, 'L', dt, { h: .20, r: [.037, .046, .016] }); }
