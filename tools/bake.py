@@ -3,6 +3,8 @@
 사용법: python3 tools/bake.py 원본.vrm model            (운휘)
         python3 tools/bake.py 원본.vrm model/gildong gildong  (홍길동)
         python3 tools/bake.py 원본.vrm model/mukran mukran 앞머리.vrm   (묵란: 뒷머리는 원본, 앞머리는 두 번째 모델에서 가져온다)
+        python3 tools/bake.py 원본.vrm model/seorin seorin          (서린·강무·소소·령아)
+        python3 tools/bake.py 원본.vrm model/jeokbi jeokbi 살결.vrm  (적비·연리: 얼굴 무늬가 없는 모델에서 살결 그림만 빌린다)
  - 얼굴/머리/손/몸을 꺼내고 원래 옷은 버린다. 몸 표면을 부풀려 도포 몸판과 바지·장화를 만든다.
  - 성인 검사 비율로 조정(다리 길게, 머리 작게)하고 앞머리를 가운데서 갈라 넘긴다.
 필요: numpy, pillow"""
@@ -15,7 +17,14 @@ CFG = {  # 비율과 눈동자 색(위 테두리, 위, 아래, 무늬, 반사광
     'heroine': dict(scale=.995, leg=1.08, head=.93, comb=True, iris=[(34, 36, 92), (52, 104, 214), (128, 214, 255), (214, 246, 255), (176, 150, 255), (70, 96, 190)]),
     'gildong': dict(scale=1.0, leg=1.1, head=.9, comb=False, iris=[(40, 24, 22), (122, 66, 26), (232, 168, 74), (255, 226, 160), (255, 190, 120), (120, 70, 40)]),
     'mukran': dict(scale=1.02, leg=1.13, head=.90, comb=True, front=[*range(22, 41), *range(42, 46), 49, 50, 53, 54, 55, 57, 58], back=[12, 16, 17, 18, *range(19, 44)], iris=[(16, 30, 38), (30, 78, 88), (112, 178, 176), (206, 236, 230), (150, 210, 214), (46, 92, 98)]),
-}[who]
+    # drop: 버릴 머리 다발, bang: 앞머리(끝을 뾰족하게 모으고 길이를 바꾼다), age: 어른스럽게 다듬는 세기, mk: 화장(눈가색·세기·볼·입술색·세기)
+    'seorin': dict(bust=0.55, scale=1.03, leg=1.15, head=.885, comb=False, drop=range(53, 58), bang={**{k: 1.30 for k in range(15, 25)}}, age=dict(eu=.21, el=.14, up=.0034, jaw=.0060, slim=.022), mk=((96, 104, 150), .30, .10, (206, 112, 124), .34), iris=[(18, 34, 74), (58, 112, 176), (150, 206, 238), (226, 246, 255), (178, 206, 255), (70, 110, 170)]),
+    'jeokbi': dict(bust=0.45, scale=1.05, leg=1.15, head=.875, comb=False, drop=[51, 52, 56, 64], bang={}, age=dict(eu=.16, el=.12, up=.0046, jaw=.0066, slim=.020), mk=((158, 26, 34), .80, .08, (176, 34, 44), .66), iris=[(58, 14, 10), (164, 52, 18), (246, 170, 62), (255, 232, 150), (255, 150, 90), (150, 60, 20)]),
+    'gangmu': dict(thin=.0062, scale=1.045, leg=1.10, head=.885, comb=False, drop=[82, 16], bang={}, age=dict(eu=.03, el=.03, up=.0004, jaw=.0050, slim=0), mk=None, iris=[(44, 24, 12), (108, 66, 28), (196, 136, 66), (244, 210, 150), (220, 170, 110), (96, 60, 30)]),
+    'yeonri': dict(bust=0.45, scale=1.02, leg=1.15, head=.885, comb=False, drop=[40, 41, 42], bang={**{k: 1.06 for k in (24, *range(34, 40))}}, age=dict(eu=.14, el=.10, up=.0026, jaw=.0056, slim=.014, ear=0), mk=((90, 116, 70), .26, .12, (214, 122, 110), .34), iris=[(14, 48, 34), (40, 118, 70), (142, 214, 120), (226, 250, 190), (180, 236, 190), (50, 120, 70)]),
+    'soso': dict(bust=0.55, scale=.985, leg=1.13, head=.90, comb=False, drop=range(6), bang={}, age=dict(eu=.12, el=.10, up=.0034, jaw=.0050, slim=.012), mk=((206, 70, 118), .46, .18, (220, 84, 118), .48), iris=[(64, 14, 44), (176, 40, 104), (250, 140, 186), (255, 220, 236), (255, 170, 214), (150, 40, 100)]),
+    'ryeonga': dict(bust=0.5, scale=1.01, leg=1.15, head=.885, comb=False, drop=[40, 41, 42], bang={**{k: 1.05 for k in (24, *range(34, 40))}}, long=[*range(0, 20), 43, 44, 25, 29], age=dict(eu=.15, el=.11, up=.0020, jaw=.0056, slim=.016), mk=((176, 70, 96), .40, .10, (206, 74, 92), .50), iris=[(44, 26, 92), (112, 76, 190), (196, 166, 246), (244, 232, 255), (226, 190, 255), (110, 80, 180)]),
+}[who]; AGE = CFG.get('age')
 SCALE, LEG, HEAD, COMB = CFG['scale'], CFG['leg'], CFG['head'], CFG['comb']
 b = open(src, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; g = json.loads(b[20:20 + n]); B = b[28 + n:]
 CT = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
@@ -76,13 +85,13 @@ face, body, hair = g['meshes']; tri = lambda q: acc(q['indices']).astype(int).re
 mname = lambda q: g['materials'][q['material']]['name']; parts = {}
 
 # ---- 얼굴 ----
-def mature(P):
+def mature(P, eu=.07, el=.05, up=.0022, jaw=.0040, slim=.012, ear=1):
     """조각된 얼굴을 살리면서 조금만 어른스럽게: 눈꼬리를 살짝 올리고 턱을 조금 길게"""
     ss = lambda a, b2, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b2 - a), 0, 1)); o = P.copy(); q = P - new[names.index('head')]; x, y, z = q.T; ax, sg = abs(x), np.sign(x); fr = ss(.0, .05, z)
     ex, ey = EYE; u = (ax - ex) / .030; v = (y - ey) / .024; w = np.exp(-(np.maximum(abs(u) - .75, 0) ** 2) * 6 - (np.maximum(abs(v) - .8, 0) ** 2) * 3) * fr
-    dy = y - ey; y2 = y + (dy * np.where(dy > 0, -.07, -.05) + .0022 * np.clip(u, -1.1, 1.4)) * w; x2 = ax + (ax - ex) * .05 * w
-    lo = ss(ey - .014, ey - .078, y); y2 = y2 - .0040 * lo * fr; ch = ss(ey - .02, ey - .055, y) * ss(.018, .055, ax); x2 = x2 * (1 - .012 * ch)
-    ear = (1 - ss(.012, .030, z)) * ss(ey - .075, ey - .055, y) * (1 - ss(ey + .035, ey + .055, y)); lim = .068; x2 = np.where(x2 > lim, x2 - (x2 - lim) * .45 * ear, x2)  # 귀는 머리 쪽으로 눕힌다
+    dy = y - ey; y2 = y + (dy * np.where(dy > 0, -eu, -el) + up * np.clip(u, -1.1, 1.4)) * w; x2 = ax + (ax - ex) * .05 * w
+    lo = ss(ey - .014, ey - .078, y); y2 = y2 - jaw * lo * fr; ch = ss(ey - .02, ey - .055, y) * ss(.018, .055, ax); x2 = x2 * (1 - slim * ch)
+    ear = ear * (1 - ss(.012, .030, z)) * ss(ey - .075, ey - .055, y) * (1 - ss(ey + .035, ey + .055, y)); lim = .068; x2 = np.where(x2 > lim, x2 - (x2 - lim) * .45 * ear, x2)  # 귀는 머리 쪽으로 눕힌다
     ty, bell = TIP[0], lambda c, w: np.exp(-((y - c) / w) ** 2); z2 = z - (.0021 * bell(ty, .0075) * np.exp(-(x / .010) ** 2) - .0016 * bell(ty - .020, .008) * np.exp(-(x / .016) ** 2) - .0030 * bell(ty - .056, .014) * np.exp(-(x / .022) ** 2)) * fr  # 코끝은 둥글게, 입술과 턱 끝은 조금 앞으로
     o[:, 0], o[:, 1], o[:, 2] = x2 * sg, y2, z2; o += new[names.index('head')]; return o
 EYE = [0, 0]; TIP = [0]
@@ -96,6 +105,7 @@ for key, m in {'mouth': 'FaceMouth', 'white': 'EyeWhite', 'iris': 'EyeIris', 'sk
     if key == 'skin':  # 코 그림자 얼룩을 막기 위해 매끈한 법선과 섞음
         c = hp + np.array([0, .065, .0]); e = (p['P'] - c) * np.array([1.15, .5, 1.]); e /= np.linalg.norm(e, axis=1, keepdims=True); f = np.clip((p['P'][:, 2:3] - hp[2]) / .05, 0, 1) * .8; p['N'] = p['N'] * (1 - f) + e * f
     if who == 'mukran': q = mature(p['P']); p['D'] = {k: mature(p['P'] + x) - q for k, x in p['D'].items()}; p['P'] = q
+    if AGE: q = mature(p['P'], **AGE); p['D'] = {k: mature(p['P'] + x, **AGE) - q for k, x in p['D'].items()}; p['P'] = q
     if who == 'mukran' and key == 'skin':  # 머리에 늘 덮이는 귀는 다발 사이로 비치지 않게 눕힌다
         q = p['P']; h_ = new[names.index('head')]; m = (q[:, 2] < h_[2] + .035) & (q[:, 1] > h_[1] - .02) & (abs(q[:, 0]) > .058); print('귀', m.sum(), round(float(abs(q[m, 0]).max()), 3)); q[m, 0] = np.sign(q[m, 0]) * (.058 + (abs(q[m, 0]) - .058) * .2)
     parts['f_' + key] = p
@@ -146,7 +156,25 @@ def lay(R, back):
         k = 1 + np.interp(t, zs, need) / np.maximum(h, .02); P[:, 0] = x * k; P[:, 2] = z * k + c[2] - .012
 if who == 'mukran': L0 = fringe(sys.argv[4], CFG['front'])
 hd = skin(hair); L = []; wisp = 0; top = hd['P'][:, 1].max(); PART = .012
+def shape(P, qi):
+    """새 인물의 머리 다발: 앞머리 끝을 붓끝처럼 모으고, long에 든 다발은 등 아래까지 늘인다"""
+    P = P.copy(); hi, lo = P[:, 1].max(), P[:, 1].min(); t = (hi - P[:, 1]) / (hi - lo); h_ = hp
+    if qi in CFG['bang']:
+        z = np.linspace(0, 1, 13); cb = np.array([P[abs(t - v) < .09].mean(0) if (abs(t - v) < .09).any() else [np.nan] * 3 for v in z]); ok = ~np.isnan(cb[:, 0]); ctr = np.stack([np.interp(t, z[ok], cb[ok, k]) for k in range(3)], 1); ctr[:, 1] = P[:, 1]
+        k = np.clip((t - .55) / .45, 0, 1)[:, None]; P = ctr + (P - ctr) * (1 - .90 * k ** 1.7); s = np.sign(P[t > .8][:, 0].mean()); mul = CFG['bang'][qi] + [0, .07, -.05, .10, .02][qi % 5]; P[:, 1] = hi - (hi - P[:, 1]) * (1 + (mul - 1) * t); P[:, 0] += s * .006 * t ** 2.5; P[:, 2] -= .006 * (mul - 1) / .3 * t ** 3
+    if qi in CFG.get('long', ()):
+        y0 = h_[1] + .02; d = np.clip(y0 - P[:, 1], 0, None); m = d.max(); u = d / m; L = [.40, .46, .36, .43, .49][qi % 5] if P[t > .8][:, 2].mean() < h_[2] + .02 else .30; P[:, 1] -= u ** 1.15 * L; c = P[:, 0].mean()
+        back = np.clip((h_[2] + .01 - P[:, 2]) / .05, 0, 1); P[:, 2] -= back * (.030 * np.sin(np.clip(u * 1.1, 0, 1) * np.pi * .5)); P[:, 0] *= 1 + .16 * np.sin(u * np.pi * .8); k = np.clip((u - .7) / .3, 0, 1); P[:, 0] += (c * 1.05 - P[:, 0]) * .8 * k ** 1.5
+    return P
+def thin(p, cell=.0042):
+    """가까운 점끼리 묶어 삼각형을 줄인다. 앞뒷면과 결(uv)이 다른 점은 합치지 않는다"""
+    key = np.concatenate([np.round(p['P'] / [cell, cell * 1.7, cell]), np.sign(np.round(p['N'] * 1.2)), np.round(p['U'] * 9)], 1); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); n = inv.max() + 1; c = np.bincount(inv, minlength=n)[:, None]; first = np.zeros(n, int); first[inv[::-1]] = np.arange(len(inv))[::-1]
+    av = lambda a: np.stack([np.bincount(inv, a[:, k], n) for k in range(a.shape[1])], 1) / c; I = inv[p['I']]; I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; _, u = np.unique(np.sort(I, 1), axis=0, return_index=True); I = I[np.sort(u)]
+    return dict(P=av(p['P']), N=av(p['N']), U=av(p['U']), J=p['J'][first], W=p['W'][first], I=I)
 for qi, q in enumerate(hair['primitives']):
+    if AGE:
+        if qi not in CFG['drop']: p = pick(hd, tri(q)); p['P'] = shape(p['P'], qi); L.append(thin(p, CFG.get('thin', .0042)))
+        continue
     if '_02' in mname(q) or 'back' in CFG and qi not in CFG['back']: continue  # 머리핀 제외
     p = pick(hd, tri(q)); P = p['P']; lo = P[:, 1].min()
     if not COMB:  # 짧은 머리는 모양을 그대로 쓰고 정수리에 솟은 가닥만 뺀다
@@ -212,6 +240,8 @@ def relax(P, I, it, lam):
     return P
 hip = new[names.index('hpL')]; knee = new[names.index('knL')]; ank = new[names.index('anL')]
 P, W, I = subdiv(P, W, I); torso = (abs(P[:, 0]) < .13) & (P[:, 1] > hip[1]); P = relax(P, I, 14, np.where(torso, .5, .18)); W = relax(W, I, 4, .5)
+if AGE and 'bust' in CFG:  # 옷 위로 드러나는 가슴선을 낮추고 옆구리로 이어지게 고른다
+    c_ = new[names.index('chest')]; u_ = new[names.index('upper')]; w_ = np.exp(-((P[:, 1] - (c_[1] * .45 + u_[1] * .55)) / .085) ** 4) * (abs(P[:, 0]) < .16); z_ = np.maximum(P[:, 2] - (c_[2] + .070), 0); P[:, 2] -= z_ * w_ * CFG['bust']; P = relax(P, I, 6, w_ * .5)
 nn = relax(normals(P, I), I, 3, .5); s = lambda a, b2, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b2 - a), 0, 1)); yy = P[:, 1]
 off = np.full(len(P), .011); leg = yy < hip[1] - .02; k = s(knee[1] - .1, knee[1] - .02, yy)
 off = np.where(leg, .006 + k * (.012 + .012 * s(knee[1] + .2, knee[1] + .02, yy)), off)  # 바지는 무릎께가 넉넉, 장화는 딱 붙게
@@ -222,6 +252,7 @@ def shell(sel, uv):
 parts['robe'] = shell((c[:, 1] > hip[1] - .05) & (c[:, 1] < neck[1] + .012), lambda p: np.stack([p[:, 0] + p[:, 2] * .5, p[:, 1]], 1))
 parts['legs'] = shell(c[:, 1] <= hip[1] + .06, lambda p: np.stack([(p[:, 0] - np.sign(p[:, 0]) * .07) * 4, np.where(p[:, 1] < knee[1], p[:, 1] / knee[1], 1 + (p[:, 1] - knee[1]) / (hip[1] - knee[1]))], 1))
 sh = next(q for q in body['primitives'] if 'Shoes' in mname(q)); parts['shoes'] = pick(bd, tri(sh))
+if AGE: del parts['shoes']  # 신은 게임에서 만든다
 
 # ---- 저장 ----
 buf = bytearray(); meta = {'bones': [[a, p, *np.round(q, 5).tolist()] for a, p, q in zip(names, parent, new)], 'morphs': list(KEEP), 'parts': {}}
@@ -238,8 +269,10 @@ assert len(names) < 256
 open(f'{out}/{who}.js', 'w').write('// tools/bake.py가 만든 파일입니다. 직접 고치지 마세요.\nexport const META = ' + json.dumps(meta, separators=(',', ':')) + ';\nexport const DATA = "' + base64.b64encode(bytes(buf)).decode() + '";\n')
 def img(k): i = g['images'][k]; v = g['bufferViews'][i['bufferView']]; return Image.open(io.BytesIO(B[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']])).convert('RGBA')
 mp = {t['name']: g['textures'][t['textureProperties']['_MainTex']]['source'] for t in g['extensions']['VRM']['materialProperties']}
+def borrow(key):  # 살결.vrm에서 얼굴·몸 그림만 가져온다
+    b2 = open(sys.argv[4], 'rb').read(); n2 = struct.unpack('<I', b2[12:16])[0]; g2 = json.loads(b2[20:20 + n2]); m2 = {t['name']: g2['textures'][t['textureProperties']['_MainTex']]['source'] for t in g2['extensions']['VRM']['materialProperties'] if '_MainTex' in t['textureProperties']}; v = g2['bufferViews'][g2['images'][next(v for k, v in m2.items() if key in k)]['bufferView']]; o = 28 + n2 + v.get('byteOffset', 0); return Image.open(io.BytesIO(b2[o:o + v['byteLength']])).convert('RGBA')
 def tx(name, key, size, fn=None):
-    a = img(next(v for k, v in mp.items() if key in k)).resize(size, Image.LANCZOS); a = fn(a) if fn else a; a.save(f'{out}/{name}.webp', quality=90, method=6)
+    a = (borrow(key) if AGE and len(sys.argv) > 4 and '_SKIN' in key else img(next(v for k, v in mp.items() if key in k))).resize(size, Image.LANCZOS); a = fn(a) if fn else a; a.save(f'{out}/{name}.webp', quality=90, method=6)
 opaque = lambda a: Image.fromarray(np.dstack([np.asarray(a)[..., :3], np.full(a.size[::-1], 255, 'u1')]))
 R = [np.array(c, float) for c in CFG['iris']]
 def draw_iris(a):  # 눈동자를 새로 그린다: 짙은 테 → 남보라 → 하늘빛, 방사 무늬와 아래쪽 반사광
@@ -272,11 +305,26 @@ def makeup(a):  # 눈꼬리 붉은 화장, 볼, 입술
         dab([(.466, .7548), (.534, .7548), (.534, .7606), (.466, .7606)], (226, 158, 146), .9, .0014); n = 24; w = lambda k: .0011 * math.sin(math.pi * k / n) ** .5 + .0003; X = lambda k: .4545 + .091 * k / n
         dab([(X(k), .7576 - w(k)) for k in range(n + 1)] + [(X(k), .7576 + w(k)) for k in range(n, -1, -1)], (138, 58, 62), .95, .0006)
     return a
+def adult(a):  # 새 인물의 화장: 볼의 붉은 기를 눌러 두고, 눈꼬리와 입술을 어른스럽게
+    a = opaque(a).convert('RGB'); s = a.size[0]; q = np.asarray(a).astype(float); Y, X = np.mgrid[0:s, 0:s] / s; base = q[int(.62 * s), int(.5 * s)]
+    if not CFG['mk']: return a
+    ec, ea, ca, lc, la = CFG['mk']
+    if who == 'seorin': w = sum(np.exp(-(((X - c) / .085) ** 2 + ((Y - .635) / .055) ** 2)) for c in (.30, .70)).clip(0, 1)[..., None] * .75; q = q + (np.clip(q[..., :1] * [1, .925, .87], 0, 255) - q) * w; a = Image.fromarray(q.clip(0, 255).astype('u1'))
+    def dab(pts, col, al, blur):
+        nonlocal a; m = Image.new('L', a.size); ImageDraw.Draw(m).polygon([(x * s, y * s) for x, y in pts], fill=int(255 * al)); a = Image.composite(Image.new('RGB', a.size, col), a, m.filter(ImageFilter.GaussianBlur(blur * s)))
+    for f in (lambda x: x, lambda x: 1 - x):
+        el = lambda cx, cy, rx, ry: [(f(cx + rx * math.cos(k / 16 * 2 * math.pi)), cy + ry * math.sin(k / 16 * 2 * math.pi)) for k in range(16)]
+        dab([(f(x), y) for x, y in ((.33, .508), (.26, .505), (.200, .478), (.226, .533), (.262, .570), (.30, .578))], ec, ea, .008); dab(el(.335, .507, .06, .013), ec, ea * .4, .009); dab(el(.310, .665, .055, .024), (240, 140, 130), ca, .02)
+    px = lambda x, y: a.getpixel((int(x * s), int(y * s))); sk = tuple((p + q) // 2 for p, q in zip(px(.43, .757), px(.57, .757)))  # 뭉개진 원래 입선을 지우고 입술과 입선을 새로 그린다
+    dab([(.440, .748), (.560, .748), (.560, .768), (.440, .768)], sk, 1, .0022); dab([(.462, .757), (.485, .7475), (.5, .751), (.515, .7475), (.538, .757), (.52, .7685), (.5, .7725), (.48, .7685)], lc, la, .0026)
+    n = 24; w = lambda k: .0011 * math.sin(math.pi * k / n) ** .5 + .0003; LX = lambda k: .4545 + .091 * k / n; dab([(LX(k), .7576 - w(k)) for k in range(n + 1)] + [(LX(k), .7576 + w(k)) for k in range(n, -1, -1)], tuple(int(c * .56) for c in lc), .95, .0006); return a
+def gray(a):  # 머리색은 게임에서 입힌다: 결만 남긴 흑백으로 밝기를 고르게 맞춘다
+    q = np.asarray(a).astype(float)[..., :3].mean(2); lo, hi = np.percentile(q, 1), np.percentile(q, 99); q = np.clip((q - lo) / max(hi - lo, 1), 0, 1); m = q.mean(); q = q ** (math.log(.62) / math.log(min(max(m, .05), .95))); return Image.fromarray((np.dstack([q, q, q]) * 255).astype('u1'))
 def bare(a):  # 쓰는 부분(목·손)만 남기고 나머지는 단색
     q = np.asarray(a).copy(); mask = np.zeros(q.shape[:2], bool); u = parts['skin']['U'][parts['skin']['I']] * q.shape[0]
     for t in u: lo, hi = np.floor(t.min(0)).astype(int) - 3, np.ceil(t.max(0)).astype(int) + 4; mask[max(lo[1], 0):hi[1], max(lo[0], 0):hi[0]] = True
     q[~mask] = [240, 200, 178, 255]; q[..., 3] = 255; return Image.fromarray(q)
-tx('face', '_Face_00_SKIN', (2048, 2048) if who == 'mukran' else (1024, 1024), makeup if COMB else opaque); tx('mouth', 'FaceMouth', (256, 256), opaque); tx('white', 'EyeWhite', (256, 128), opaque); tx('iris', 'EyeIris', (1024, 512), draw_iris)
-tx('line', 'FaceEyeline', (1024, 256)); tx('lash', 'FaceEyelash', (1024, 256)); tx('brow', 'FaceBrow', (512, 128)); tx('spark', 'EyeHighlight', (512, 256), draw_spark); tx('body', 'Body_00_SKIN', (1024, 1024), bare); tx('hair', 'HAIR_01' if COMB else 'Hair_00_HAIR', (512, 1024), opaque)
+tx('face', '_Face_00_SKIN', (2048, 2048) if who == 'mukran' else (1024, 1024), adult if AGE else makeup if COMB else opaque); tx('mouth', 'FaceMouth', (256, 256), opaque); tx('white', 'EyeWhite', (256, 128), opaque); tx('iris', 'EyeIris', (1024, 512), draw_iris)
+tx('line', 'FaceEyeline', (1024, 256)); tx('lash', 'FaceEyelash', (1024, 256)); tx('brow', 'FaceBrow', (512, 128)); tx('spark', 'EyeHighlight', (512, 256), draw_spark); tx('body', 'Body_00_SKIN', (1024, 1024), bare); tx('hair', 'HAIR_01' if COMB else 'Hair_00_HAIR', (512, 1024), gray if AGE else opaque)
 if cap: tx('cap', 'HairBack', (512, 512))
 print({k: (v['v'], v['i'] // 3) for k, v in meta['parts'].items()}, 'bones', len(names), 'bytes', len(buf))
