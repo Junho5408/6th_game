@@ -7,6 +7,7 @@ import { Hero, Chain, Limb } from '../hero.js';
 import { PipeIK } from '../kiseru.js';
 import { gait } from '../gait.js';
 import { LN, LIGHT, silkO, edge, leatherC, leatherO, cut, split, weld, DS, f3 } from '../cloth.js';
+import { bootGeo } from '../cloth.js';
 import { Sheet, Garment } from '../garment.js';
 import { Drape, GLSL_GARMENT } from '../drape.js';
 import { swing } from '../inkrobe.js';
@@ -189,3 +190,19 @@ export function furGeo(pts, R, n, len, out, seed = 3, closed = false) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
 }
 export const furMat = (H, col) => H.mk({ sh: '.30,.33,.42', fColor: `diffuseColor.rgb=${col}*mix(.62,1.08,smoothstep(0.,.8,vH.y));`, fOut: `{${LIGHT}outgoingLight+=vec3(.10,.12,.16)*pow(1.-abs(dot(Nn,Vv)),2.)*.8;}` }, '.2');
+// 다리와 장화: 무릎 아래는 가죽 장화, 위는 바지. sole 밑창 색
+export function legwear(H, { top = .035, trim = 1, puff = 0 } = {}) {
+  const { M, AT, J } = H;
+  M.leg = H.mk({ ...REST3, side: THREE.FrontSide, fColor: `{float a=atan(vR.x-sign(vR.x)*${f3(AT.anL.x)},vR.z+.02),d=vR.y-${f3(AT.knL.y - top)}-.035*cos(a);diffuseColor.rgb=d>0.?cD:cE*(1.-.10*step(.5,fract(vR.y*26.+.06*cos(a))));diffuseColor.rgb=mix(diffuseColor.rgb,tr,max(ln(d+.006,.003),ln(d+.022,.0012))*${f3(trim)});}`, fOut: leatherO('vec2(vR.x+vR.z,vR.y)', .35) });
+  M.boot = H.mk({ side: THREE.FrontSide, fColor: `diffuseColor.rgb=cE;${leatherC('vH*.3')}{float t=vH.x-.68-.08*sin(vH.y*9.);diffuseColor.rgb=mix(diffuseColor.rgb,tr,ln(t,.008)*${f3(trim)});if(t>0.&&vH.y<.6)diffuseColor.rgb=mix(diffuseColor.rgb,tr*.75,.8*${f3(trim)});if(vH.y<.1)diffuseColor.rgb=cE*.35;}`, fOut: leatherO('vH*.3', .5) });
+  const g = H.mdl.geometry('legs'), o = new THREE.BufferAttribute(Float32Array.from(g.attributes.position.array), 3); g.setAttribute('aO', o); if (puff) { const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const k = puff * (typeof puff === 'number' ? smooth(AT.knL.y - .09, AT.knL.y + .02, p.getY(i)) : 1); p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i), p.getZ(i) + n.getZ(i) * k); } }
+  H.bodyR.add(g, M.leg, true, true); for (const [S, x] of [['R', -1], ['L', 1]]) mesh(bootGeo(AT, x), M.boot, J['an' + S]);
+}
+// 묶은 머리 다발: 첫 가닥을 따라 나머지가 한 덩어리로 흐른다
+export function mane(H, scene, at, { n = 8, len = .6, w = .030, t = .012, dir = [0, -.7, -.7], spread = .035, fan = .3, g = 13, taper = .9, mat, seg = 13, o = {} } = {}) {
+  const L = []; for (let i = 0; i < n; i++) { const a = i ? i * 2.4 : 0, r = i ? Math.sqrt(i / n) : 0, x = cos(a) * r, y = sin(a) * r, c = new Chain(scene, H.J.head, [at[0] + x * spread, at[1] + y * spread * .5, at[2] - y * spread * .4], seg, len * (1 - .26 * r * (.6 + .4 * sin(i * 3.1))), w * (1 - .3 * r), t, mat || H.M.lock, { soft: .3, rise: .015, lead: L[0], dir: [dir[0] + x * fan, dir[1], dir[2] + y * fan * .4], stiff: .4, g, air: .9, wf: u => (.55 + .75 * smooth(0, .28, u)) * pow(max(0, 1 - u), taper) + .02, ...o }); L.push(c); H.chains.push(c); } return L;
+}
+// 저고리 바탕 재질. color는 diffuseColor를 고치는 GLSL(x = |vR.x|, y = 목에서 잰 높이, WR 손목까지)
+export const robe = (H, W, color, { folds = .8, sheen = '.6', pars = '' } = {}) => { const N = H.AT.neck.y; return H.mk({ ...REST3, fPars: REST3.fPars + 'float sv=0.;' + pars + FOLDS(H.AT, W, folds), fNormal: BUMP, fColor: `{float x=abs(vR.x),y=vR.y-${f3(N)},sh=${f3(H.AT.shL.x)},c=x-${f3(H.AT.wrL.x)};if(y>.004&&x<.07)discard;${color}if(!gl_FrontFacing)diffuseColor.rgb*=.5;}`, fOut: `${CREASE()}${silkO(sheen)}outgoingLight+=tr*sv*.12;` }); };
+// 허리에서 부풀고 소매가 조금 넓은 몸판
+export const blouse = (AT, W, { base = .007, waist = .007, arm = .006 } = {}) => (x, y) => { const sl = smooth(AT.shL.x, AT.shL.x + .05, x), bl = smooth(W - .01, W + .035, y) * (1 - smooth(W + .05, W + .15, y)); return base + waist * bl * (1 - sl) + sl * arm * smooth(AT.elL.x - .1, AT.elL.x + .02, x) * (1 - smooth(AT.wrL.x - .16, AT.wrL.x - .11, x)); };
