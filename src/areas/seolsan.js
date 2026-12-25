@@ -15,7 +15,7 @@ const lift = z => lerp(lerp(lerp(0, 1.4, smooth(56, 44, z)), 5.2, smooth(18, 7, 
 const def = {
   id: 'seolsan', seed: 303, info, pathW: 2.6, sunDir: [.66, .42, -.62], lamp: [.95, .5, .18], lampC: [1, .6, .25], mist: [.01, .35, -2, 7],
   path: [[19, 100], [17, 90], [15, 78], [10, 62], [0, 48], [-12, 36], [-12, 26], [-2, 17], [7, 6], [8, -3], [1, -14], [0, -22], [0, -34], [0, -46], [0, -58]],
-  flats: [{ x: 16, z: 82, r: 4, y: 0, soft: 6 }, { x: 10, z: 60, r: 8.5, y: 0, soft: 6 }, { x: -14, z: 32, r: 14.5, y: 1.18, soft: 4.5 }, { x: 9, z: 1, r: 9, y: 5.2, soft: 4 }, { x: 0, z: -20, r: 9, y: 7, soft: 4 }, { x: 0, z: -58, r: 18.5, y: AH, soft: 4 }, { x: 0, z: -80, r: 17, y: AH + .1, soft: 7 }, ...CH.map((c, i) => ({ x: c[0], z: c[1], r: 2.8, soft: 4, y: i === 3 ? AH : undefined })), { x: -21, z: -68, r: 4, y: AH, soft: 4 }],
+  flats: [{ x: 16, z: 82, r: 4, y: 0, soft: 6 }, { x: 10, z: 60, r: 8.5, y: 0, soft: 6 }, { x: -14, z: 32, r: 14.5, y: 1.18, soft: 4.5 }, { x: 9, z: 1, r: 9, y: 5.2, soft: 4 }, { x: 0, z: -20, r: 9, y: 7, soft: 4 }, { x: 0, z: -58, r: 18.5, y: AH, soft: 4 }, { x: 0, z: -80, r: 17, y: AH, soft: 7 }, ...CH.map((c, i) => ({ x: c[0], z: c[1], r: 2.8, soft: 4, y: i === 3 ? AH : undefined })), { x: -21, z: -68, r: 4, y: AH, soft: 4 }],
   height(x, z, d) {
     const L0 = lift(z), r = hypot(x, z); let h = L0 + (z < -28 ? (AH - 7) * smooth(-29, -43, z) : 0) * smooth(30, 12, d) + (fbm(x * .035 + 2, z * .035 + 4) - .45) * 9 * smooth(6, 30, d) + (noise(x * .13, z * .13) - .5) * .5 * smooth(2, 6, d);
     const w = max(smooth(30, 74, abs(x) + (noise(z * .05, 8) - .5) * 18), smooth(84, 112, -z) * .8, smooth(94, 116, z) * .6); h += pow(w, 1.35) * 46 * smooth(7, 26, d) * (.6 + .8 * fbm(x * .04, z * .04 + 5)); return h;

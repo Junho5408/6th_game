@@ -40,7 +40,7 @@ const FOG = `
 export class Kit {
   // def: {seed, path:[[x,z]..], pathW, flats:[{x,z,r,y,soft}], height(x,z,d), sky(GLSL), ground(GLSL), rock(GLSL), lamp:[r,g,b], mist:[밀도,최대,짙은 높이,옅은 높이], ...}
   constructor(root, W, def) {
-    Object.assign(this, { root, W, def, R: rng(def.seed), parts: {}, decks: [], bins: new Map(), lamps: [], halos: [], glints: [], spots: [], keeps: [], marks: [], mats: {} });
+    Object.assign(this, { root, W, def, R: rng(def.seed), parts: {}, decks: [], bins: new Map(), lamps: [], halos: [], flames: [], glints: [], spots: [], keeps: [], marks: [], mats: {} });
     SUN.set(...def.sunDir).normalize();
     const bake = this.bake = new Uint16Array(N * N * 4), map = this.map = new THREE.DataTexture(bake, N, N, THREE.RGBAFormat, THREE.HalfFloatType); map.minFilter = map.magFilter = THREE.LinearFilter;
     this.U = { uMap: { value: map }, uSun: { value: SUN }, sunV: sunView, uLamp: { value: V(...(def.lamp || [0, 0, 0])) }, uMist: { value: new THREE.Vector4(...(def.mist || [0, 0, 0, 1])) }, uFlash: W.flash = { value: 0 } };
@@ -51,7 +51,10 @@ export class Kit {
     W.grassU = { uC: { value: V() }, uP: { value: V() } };
     now.ground = this.ground = (x, z) => this.at(x, z);
     this.field();
+    // 진터·사람·상자 사이를 곧장 걸어도 막히지 않게 비워 두는 선분
+    const I = def.info, sp = [I.spawn, ...I.camps, I.arena], near = p => sp.reduce((a, b) => hypot(b[0] - p[0], b[1] - p[1]) < hypot(a[0] - p[0], a[1] - p[1]) ? b : a); this.links = [...sp.slice(1).map((p, i) => [sp[i], p]), ...[...I.npc, ...I.chests, I.exit].map(p => [near(p), p])];
   }
+  linkD(x, z) { let m = 1e9; for (const [a, b] of this.links) { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)); m = min(m, hypot(x - a[0] - dx * t, z - a[1] - dz * t)); } return m; }
   /* ---- 높이밭 ---- */
   field() {
     const { def } = this, H = this.H = new Float32Array(N * N), D = this.D = new Float32Array(N * N), cr = def.path.length > 2 ? new THREE.CatmullRomCurve3(def.path.map(p => V(p[0], 0, p[1])), false, 'centripetal').getPoints(def.path.length * 7) : def.path.map(p => V(p[0], 0, p[1])); this.line = cr;
@@ -81,7 +84,7 @@ export class Kit {
   block(x, z, w, d, ry = 0, r = .55) { const O = [x, z, ry], a = w / 2 - r * .6, b = d / 2 - r * .6; this.wall(-a, -b, a, -b, r, O); this.wall(-a, b, a, b, r, O); this.wall(-a, -b, -a, b, r, O); this.wall(a, -b, a, b, r, O); this.keep(x, z, hypot(w, d) / 2 + .8); this.marks.push({ x, z, w, d, ry, color: this.def.map.house || '#6a5140' }); }
   add(list, x = 0, y = 0, z = 0, ry = 0, s = 1, rx = 0, rz = 0) { if (x || y || z || ry || s !== 1 || rx || rz) move(list, x, y, z, ry, s, rx, rz); for (const e of list) (this.parts[e.k] ||= []).push(e); }
   keep(x, z, r) { this.keeps.push([x, z, r]); }
-  free(x, z, d, pw = 4) { return this.pd(x, z) > pw && this.def.flats.every(f => f.wild || hypot(f.x - x, f.z - z) > f.r + .8 + d * .2) && this.keeps.every(k => hypot(k[0] - x, k[1] - z) > k[2]) && this.spots.every(s => hypot(s.x - x, s.z - z) > d); }
+  free(x, z, d, pw = 4) { return this.pd(x, z) > pw && this.linkD(x, z) > 1.7 && this.def.flats.every(f => f.wild || hypot(f.x - x, f.z - z) > f.r + .8 + d * .2) && this.keeps.every(k => hypot(k[0] - x, k[1] - z) > k[2]) && this.spots.every(s => hypot(s.x - x, s.z - z) > d); }
   scatter(n, d, cond, o = {}) {
     const R = this.R, out = [], [s0, s1] = o.s || [1, 1], area = o.box || [-100, -100, 100, 100]; for (let k = 0; k < (o.tries || n * 40) && out.length < n; k++) {
       const x = lerp(area[0], area[2], R()), z = lerp(area[1], area[3], R()); if (!this.free(x, z, d, o.path ?? 4) || cond && !cond(x, z)) continue;
@@ -108,8 +111,9 @@ export class Kit {
   std() { // 지역마다 같은 이름으로 쓰는 기본 재질
     const d = this.def, top = d.top ? `{float tn=fb(vWp.xz*1.3+vWp.y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${d.top.c}),smoothstep(${d.top.k},normalize(vNw).y+(tn-.5)*${d.top.n ?? '.9'})*${d.top.a ?? '1.'});}` : '';
     const M = this.mats;
-    M.stone ||= this.lam({ fColor: `{float n=fb(vWp.xz*1.7+vWp.y*2.3),m=fb(vWp.zy*5.+vWp.x*4.);diffuseColor.rgb*=.62+.75*(n*.5+m*.5);}${d.stoneFx || ''}${top}` });
+    M.stone ||= this.lam({ fColor: `{float n=.5*(fb(vWp.xy*1.4+vWp.z*.3)+fb(vWp.zy*1.4-vWp.x*.3)),m=fb(vWp.zy*5.+vWp.x*4.);diffuseColor.rgb*=.62+.75*(n*.5+m*.5);}${d.stoneFx || ''}${top}` });
     M.floor ||= this.lam({ fColor: `{float n=fb(vWp.xz*1.7),m=fb(vWp.xz*6.+4.);diffuseColor.rgb*=.6+.8*(n*.5+m*.5);${d.floorTop ? `diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${d.floorTop}),smoothstep(.56,.72,fb(vWp.xz*.7+9.)+(m-.5)*.35)*.8);` : ''}}${d.floorFx || ''}` });
+    M.block ||= this.lam({ fColor: `{float yy=vWp.y/.56,ry=floor(yy);vec2 ax=abs(vNw.x)>abs(vNw.z)?vWp.zy:vWp.xy;float xx=ax.x/1.35+h21(vec2(ry,3.))*.8;float jl=min(abs(fract(yy)-.5),abs(fract(xx)-.5)*2.2);jl=.5-jl;float n=fb(vWp.xz*1.7+vWp.y*2.3),q=h21(vec2(floor(xx),ry));float jn=smoothstep(.44,.49,max(abs(fract(yy)-.5),0.))+smoothstep(.465,.495,abs(fract(xx)-.5));diffuseColor.rgb*=(.7+.5*n)*(.84+.3*q)*(1.-.45*clamp(jn,0.,1.)*step(abs(vNw.y),.6));}${top}` });
     M.wood ||= this.lam({ fColor: `diffuseColor.rgb*=.7+.55*fb(vec2((vWp.x+vWp.z)*3.,vWp.y*9.));${d.woodTop ? top : ''}` });
     M.plank ||= this.lam({ ao: .8, fColor: `{float n=fb(vWp.xz*vec2(6.,6.))*.6+fb(vWp.zx*1.3)*.5;diffuseColor.rgb*=.6+.7*n;}${d.woodTop ? top : ''}` });
     M.tile ||= this.lam({ ao: 0, fColor: `{float r=abs(fract(vU.x*2.)-.5)*2.;float s=fract(vU.y*2.5);diffuseColor.rgb*=(.45+.95*r)*(.75+.35*s)*(.7+.6*fb(vWp.xz*2.));}${d.tileFx || ''}${d.tileTop ? top : ''}` }, { side: THREE.DoubleSide });
@@ -126,8 +130,16 @@ export class Kit {
   // 등불 하나: 바닥에 번지는 빛 + 둘레 빛무리 + 물에 비친 줄기
   lamp(x, y, z, o = {}) { const l = { x, y, z, r: o.r ?? 6, i: o.i ?? 1, c: o.c || this.def.lampC || [1, .55, .2], h: o.h ?? 1 }; if (o.bake !== 0) this.lamps.push(l); if (l.h) this.halos.push(l); if (o.glint) this.glints.push(l); return l; }
   halo(k = 1) {
+    this.blaze();
     if (!this.halos.length) return; const g = quads(this.halos.length, (i, a, b) => { const l = this.halos[i]; a.set([l.x, l.y, l.z, l.h], i * 4); b.set(l.c, i * 3); });
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime }, vertexShader: `attribute vec4 a;attribute vec3 b;uniform float uTime;varying vec2 u;varying vec3 c;void main(){u=uv*2.-1.;vec4 p=viewMatrix*vec4(a.xyz,1.);float f=.92+.08*sin(uTime*3.+a.x*7.+a.z*3.);c=b*f*smoothstep(.6,2.5,-p.z)*exp(p.z*.008);p.xy+=position.xy*a.w*1.7;p.z+=.25;gl_Position=projectionMatrix*p;}`, fragmentShader: `varying vec2 u;varying vec3 c;void main(){float d=length(u),q=pow(max(1.-d,0.),2.6);gl_FragColor=vec4(c*q*${(.55 * k).toFixed(2)},1.);}` })); m.frustumCulled = false; m.renderOrder = 6; this.root.add(m);
+  }
+  // 불꽃: 이글거리는 세로 빌보드. 색은 [바깥, 가운데]
+  fire(x, y, z, s = 1, c = [1, .3, .05], hot = [1, .85, .4], o = {}) { this.flames.push([x, y, z, s, c, hot]); this.lamp(x, y + .4 * s, z, { h: 1.9 * s, r: 7 * s, i: 1.1, c: [lerp(c[0], hot[0], .35), lerp(c[1], hot[1], .35), lerp(c[2], hot[2], .35)], ...o }); }
+  blaze() {
+    if (!this.flames.length) return; const F = this.flames, g = quads(F.length, (i, a, b) => { a.set(F[i].slice(0, 4), i * 4); b.set(F[i][4], i * 3); }); g.setAttribute('b2', new THREE.InstancedBufferAttribute(new Float32Array(F.flatMap(f => f[5])), 3));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime }, vertexShader: `attribute vec4 a;attribute vec3 b,b2;varying vec2 u;varying vec3 c,d;varying float s;void main(){u=uv;c=b;d=b2;s=a.x*3.+a.z;vec3 v=cameraPosition-a.xyz;vec2 r=normalize(vec2(v.z,-v.x));vec3 p=a.xyz+vec3(r.x,0.,r.y)*position.x*a.w*.62+vec3(0.,(position.y+1.)*a.w*.95-.12*a.w,0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+      fragmentShader: `varying vec2 u;varying vec3 c,d;varying float s;uniform float uTime;${GLSL_NOISE}void main(){float y=u.y,t=uTime*1.9;vec2 q=vec2((u.x-.5)*2.,y);q.x+=(vn(vec2(q.x*1.4+s,y*2.4-t))-.5)*1.1*y;float n=fb(vec2(q.x*2.2+s*7.,y*2.3-t*1.25));float w=.72*sqrt(max(0.,y+.02)*2.2)*(1.-y)+.16*(1.-y);float e=smoothstep(0.,.34,w-abs(q.x)+(n-.5)*.62*smoothstep(.1,.7,y))*smoothstep(0.,.1,y)*smoothstep(1.,.75,y);float k=smoothstep(.35,1.,e)*(1.-y*.8);gl_FragColor=vec4(mix(c*1.5,d*2.6,k)*e,1.);}` })); m.frustumCulled = false; m.renderOrder = 5; this.root.add(m);
   }
   // 물 위의 등불 반사 줄기: 눈과 거울상 등불을 잇는 선이 물을 만나는 자리에 눕힌다
   glint(y, k = 1) {
@@ -191,7 +203,7 @@ export class Kit {
   rocks(n, { s = [.18, 2.4], col = [.36, .33, .37], path = 3, cond, sy = [.8, 1.3], tint, box, mat, pw = 3 } = {}) {
     const R = this.R; for (const seed of [1, 2]) {
       const g = new THREE.IcosahedronGeometry(1, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = V().fromBufferAttribute(p, i).normalize(); let d = 1; for (const c of ROCKCUT) d = min(d, (seed === 1 ? .72 : .8) / max(v.dot(c), .01)); d += (fbm(v.x * 3 + seed * 9 + v.y * 2, v.z * 3 + v.y) - .5) * .22; p.setXYZ(i, v.x * d, v.y * d * .75, v.z * d); } g.computeVertexNormals(); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3).map((_, i) => col[i % 3]), 3));
-      const ls = []; for (let k = 0; k < n * 20 && ls.length < n; k++) { const b = box || [-95, -95, 95, 95], x = lerp(b[0], b[2], R()), z = lerp(b[1], b[3], R()), q = pow(R(), pw) * (s[1] - s[0]) + s[0]; if (this.pd(x, z) < path + q || this.def.flats.some(f => !f.wild && hypot(f.x - x, f.z - z) < f.r + q + .5) || this.keeps.some(o => hypot(o[0] - x, o[1] - z) < o[2] + q) || cond && !cond(x, z, q)) continue; if (q > .5) { this.col(x, z, q * .85); this.spots.push({ x, z }); } ls.push({ x, z, y: this.hAt(x, z) + q * .12, s: q, sy: lerp(sy[0], sy[1], R()), r: R() * 7, tx: R() * .5, tz: R() * .5 }); }
+      const ls = []; for (let k = 0; k < n * 20 && ls.length < n; k++) { const b = box || [-95, -95, 95, 95], x = lerp(b[0], b[2], R()), z = lerp(b[1], b[3], R()), q = pow(R(), pw) * (s[1] - s[0]) + s[0]; if (this.pd(x, z) < path + q || q > .45 && this.linkD(x, z) < q + 1 || this.def.flats.some(f => !f.wild && hypot(f.x - x, f.z - z) < f.r + q + .5) || this.keeps.some(o => hypot(o[0] - x, o[1] - z) < o[2] + q) || cond && !cond(x, z, q)) continue; if (q > .5) { this.col(x, z, q * .85); this.spots.push({ x, z }); } ls.push({ x, z, y: this.hAt(x, z) + q * .12, s: q, sy: lerp(sy[0], sy[1], R()), r: R() * 7, tx: R() * .5, tz: R() * .5 }); }
       this.std(); this.inst(g, mat || this.mats.stone, ls, tint, { sink: 0 });
     }
   }
@@ -199,7 +211,7 @@ export class Kit {
   // shape(t,ang,sd): 높이 비율 t 에서 반지름 배율. haze: 먼 정도에 따른 흐려짐, base: 아래쪽을 덮는 안개 높이
   far({ n, d, h, r, arc = [0, PI * 2], shape, col, haze = [.25, .8], base = [-20, 45], y = -45, segs = [22, 18], top = 0, lit = 1.1 }) {
     const R = this.R, ks = []; for (let i = 0; i < n; i++) {
-      const q = n > 1 ? i / (n - 1) : .5, a = lerp(arc[0], arc[1], q) + (R() - .5) * .16, D = lerp(d[0], d[1], R()), hh = lerp(h[0], h[1], R()) * (D / d[1] * .6 + .5), rr = lerp(r[0], r[1], R()), g = new THREE.CylinderGeometry(1, 1, hh - y, segs[0], segs[1]), p = g.attributes.position, sd = R() * 99, sx = lerp(.8, 1.5, R());
+      const q = n > 1 ? i / (n - 1) : .5, a = lerp(arc[0], arc[1], q) + (R() - .5) * .16, D0 = lerp(d[0], d[1], R()), hh = lerp(h[0], h[1], R()) * (D0 / d[1] * .6 + .5), rr = lerp(r[0], r[1], R()), g = new THREE.CylinderGeometry(1, 1, hh - y, segs[0], segs[1]), p = g.attributes.position, sd = R() * 99, sx = lerp(.8, 1.5, R()), D = max(D0, 126 + rr * sx); // 걸을 수 있는 땅으로 파고들지 않게
       for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), t = p.getY(k) / (hh - y) + .5, an = atan2(z, x), l = hypot(x, z), m = rr * shape(t, an, sd) * l; p.setXYZ(k, cos(an) * m * sx, p.getY(k) + (t > .97 ? fbm(x * 3 + sd, z * 3) * top : 0), sin(an) * m); }
       g.rotateY(-a); g.computeVertexNormals(); g.translate(sin(a) * D, (hh + y) / 2, cos(a) * D); ks.push({ g, c: C(0).setRGB(lerp(haze[0], haze[1], smooth(d[0], d[1], D)), R(), 0) });
     }
@@ -219,6 +231,13 @@ export class Kit {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime, uSun: this.U.uSun }, vertexShader: `attribute vec4 a;attribute vec3 b;uniform vec3 uSun;varying vec2 u;varying float s,al;void main(){u=uv;s=b.y;vec3 c=a.xyz+uSun*a.w*(uv.y);vec3 v=normalize(cameraPosition-c),r=normalize(cross(uSun,v));c+=r*(uv.x-.5)*b.x;al=smoothstep(3.,12.,distance(cameraPosition,a.xyz));gl_Position=projectionMatrix*viewMatrix*vec4(c,1.);}`,
       fragmentShader: `varying vec2 u;varying float s,al;uniform float uTime;${GLSL_NOISE}void main(){float e=smoothstep(0.,.35,u.x)*smoothstep(1.,.65,u.x)*smoothstep(0.,.3,u.y)*smoothstep(1.,.45,u.y);float n=.45+.75*vn(vec2(u.x*5.+s*30.,uTime*.12+s*9.));gl_FragColor=vec4(${`vec3(${col.map(x => x.toFixed(3)).join(',')})`}*e*n*al*${k.toFixed(3)},1.);}` })); m.frustumCulled = false; m.renderOrder = 8; this.root.add(m); return m;
   }
+  // 물 아래 거꾸로 선 그림자: 물결이 덮어 반사처럼 보인다
+  mirror(y, k = .55, fade = .05) {
+    for (const o of [...this.root.children]) { if (!o.isMesh || o.isInstancedMesh && !o.userData.mirror || !o.name || o.name === 'terrain' || o.name === 'floor' || o.name === 'plank') continue; const glow = o.name[0] === '*', pap = o.name === 'paper', q = new THREE.Mesh(o.geometry, new THREE.ShaderMaterial({ vertexColors: true, side: o.name === 'cloth' || o.name === 'tile' ? THREE.DoubleSide : THREE.FrontSide, uniforms: { uTime, uY: { value: y }, col: { value: glow ? o.material.color : C(0xffffff) } }, vertexShader: `uniform float uTime,uY;varying vec3 c,w;varying vec2 u;void main(){c=color;u=uv;vec4 p=modelMatrix*vec4(position,1.);p.x+=sin(p.y*5.+uTime*1.6+p.z*.6)*.05*min(uY-p.y,3.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
+      fragmentShader: `uniform vec3 col;uniform float uY;varying vec3 c,w;varying vec2 u;void main(){float d=uY-w.y;if(d<.02)discard;vec3 k=${glow ? 'col*.8' : pap ? 'vec3(1.,.55,.2)*(.55+.45*step(.12,fract(u.x*4.))*step(.12,fract(u.y*5.)))' : `c*vec3(.3,.32,.5)`};gl_FragColor=vec4(k*${k.toFixed(2)}*exp(-d*${fade.toFixed(3)}),1.);}` })); q.scale.y = -1; q.position.y = 2 * y; q.frustumCulled = false; this.root.add(q); }
+  }
+  // 가장 가까운 등불이 인물을 물들인다 (밤 지역)
+  glowNear(col, i = 10, dist = 9) { const l = new THREE.PointLight(col, 0, dist, 1.5), W = this.W, f = this.W.update; this.root.add(l); let cur = null; W.update = (dt, hero, cam) => { f?.(dt, hero, cam); const p = hero.pos; let b = null, m = 49; for (const q of this.lamps) { const e = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (e < m && abs(q.y - p.y) < 6) { m = e; b = q; } } if (b !== cur) { l.intensity *= Math.exp(-dt * 9); if (l.intensity < .4) { cur = b; if (b) { l.position.set(b.x, max(b.y, p.y + 1.6), b.z); l.color.setRGB(...b.c); } } } else if (b) l.intensity += (i * (.94 + .06 * sin(uTime.value * 7)) - l.intensity) * (1 - Math.exp(-dt * 5)); }; }
   // 한자 현판
   sign(text, w, h, x, y, z, ry = 0, o = {}) {
     const vert = h > w, c = document.createElement('canvas'), P = 160; c.width = vert ? P : 512; c.height = vert ? 512 : P; const g = c.getContext('2d'); g.fillStyle = o.bg || '#1b1d2c'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = o.fg || '#e6c67c'; g.lineWidth = 6; g.strokeRect(7, 7, c.width - 14, c.height - 14); g.fillStyle = o.fg || '#e6c67c'; const n = [...text].length, fs = min(112, (vert ? 470 : 480) / n); g.font = `700 ${fs}px "Noto Serif KR","Nanum Myeongjo","Noto Serif CJK KR",serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
