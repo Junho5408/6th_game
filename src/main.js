@@ -249,7 +249,7 @@ function step(dt) {
   model.update(dt, { pos: h.pos, yaw: h.yaw, mode, speed: h.clip ? 0 : h.speed, phase: h.phase, vy: h.vy, armed, glide, clip: h.clip, clipT: h.clipT, flip: PI * 2 - h.flip, lean: h.lean, floor: gy, ground: groundAt, power: h.clip || h.dashT > 0 ? 1 : armed ? .35 : .12 });
   model.bladePoints(bA, bB); fx.trail(!!h.clip && model.armed && !h.clip?.ult && h.clipT < (h.clip.trail ?? h.clip.dur * .75), bA, bB, dt);
   for (const e of G.enemies) if (e.g) e.g.visible = !G.panel && !(e.dead && e.deadT > 1.3 && !e.keep); // 장비창에서는 캐릭터만 보이게
-  if (!G.panel && G.started && !G.stage) for (const e of G.enemies) { poiseTick(e, dt); e.update(dt, G); if (e.dead) continue; const R0 = area.limit || 64, q = hypot(e.pos.x, e.pos.z); if (q > R0) { e.pos.x *= R0 / q; e.pos.z *= R0 / q; } } else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = e.dead ? 1 : 0; if (!G.panel && !G.stage) G.threat?.update(dt); if (G.started && !G.panel) dir.update(dt); W.update?.(dt, h, cam);
+  if (!G.panel && G.started && !G.stage) for (const e of G.enemies) { poiseTick(e, dt); e.update(dt, G); if (e.dead) continue; const R0 = area.limit || 64, q = hypot(e.pos.x, e.pos.z); if (q > R0) { e.pos.x *= R0 / q; e.pos.z *= R0 / q; } } else for (const e of G.enemies) e.place(sin(G.time * 2 + e.home.x) * .04), e.U.dis.value = e.dead ? 1 : 0; if (!G.panel && !G.stage) G.threat?.update(dt); if (G.started && !G.panel) dir.update(dt); W.update?.(dt, h, cam); shade(h);
   updateShots(dt); updateClones(dt); jd.update(dt); sm.update(dt); th.update(dt); ar.update(dt); for (const e of G.enemies) e.close = hypot(e.pos.x - cam.position.x, e.pos.z - cam.position.z) < 3.7; if (G.lock && (G.lock.dead || G.lock.pos.distanceTo(h.pos) > 26)) G.lock = null;
 }
 var gp; function ghostParts() { if (!gp) { gp = []; model.root.traverse(o => { if (o.isMesh && !o.userData.outline && o.visible) gp.push([o, false]); }); model.dyn.forEach(o => gp.push([o, true])); } return gp.filter(([o]) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; }); }
@@ -286,6 +286,13 @@ function frame(now) {
   tick(dt); draw();
 }
 function tick(dt) { let g = dt; if (G.stop > 0) { G.stop -= dt / G.feel; g = dt * .06; } else if (G.slow > 0) { G.slow -= dt; g = dt * .3; } step(g); camera(dt); fx.update(g, VH * pr); if (G.started) ui.update(dt, cam, VW, VH); }
+/* ---------- 발밑 그늘: 바닥에 붙어 보이게 ---------- */
+const footG = new THREE.CircleGeometry(.62, 28).rotateX(-PI / 2), footM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;void main(){float d=dot(u,u);gl_FragColor=vec4(.05,.03,.07,.46*exp(-d*3.4)*(1.-d));}' }), feet = [], footN = V();
+function shade(h) {
+  let k = 0; const at = p => { const m = feet[k] ||= (() => { const m = new THREE.Mesh(footG, footM); m.renderOrder = 1; scene.add(m); return m; })(); k++; const y = groundAt(p.x, p.z), e = .3; m.position.set(p.x, y + .02, p.z); footN.set(groundAt(p.x - e, p.z) - groundAt(p.x + e, p.z), e * 2, groundAt(p.x, p.z - e) - groundAt(p.x, p.z + e)).normalize(); m.quaternion.setFromUnitVectors(cineU, footN); m.scale.setScalar(max(.01, 1 - (p.y - y) * .5)); m.visible = p.y - y < 2; };
+  at(h.pos); for (const a of dir.actors) at(a.pos); for (; k < feet.length; k++) feet[k].visible = false;
+}
+const cineU = V(0, 1, 0);
 /* ---------- 지역 이동·이야기 ---------- */
 const nap = ms => new Promise(f => setTimeout(f, G.manual ? 0 : ms)), cover = $('cover');
 const toneOf = () => { const g = area.grade || {}, u = grade.uniforms; u.tint.value.set(...(g.tint || [1, 1, 1])); u.lift.value.set(...(g.lift || [0, 0, 0])); u.sat.value = g.sat ?? 1; u.rays.value = g.rays ?? 1; bloom.strength = g.bloom ?? .42; }; toneOf();

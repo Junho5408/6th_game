@@ -80,6 +80,8 @@ node tools/review/shots.js hongyeon shots
 운휘의 얼굴·머리·손·몸은 VRoid 프로젝트의 샘플 모델 '千駄ヶ谷篠'(Sendagaya Shino)를, 홍길동은 같은 곳의 'HairSample_Male'을 고쳐 만들었습니다. 묵란은 Shino의 얼굴·몸·뒷머리에 'AvatarSample_F'의 앞머리 다발을 합쳐 다시 빗고 칠했습니다.
 [OpenGameArt](https://opengameart.org/content/vroid-studio-cc0-models)에서 CC0로 배포되며, 파일에도 수정·재배포·상업적 이용 허용, 출처 표기 불필요로 적혀 있습니다. 의상은 이 프로젝트에서 새로 만들었습니다.
 
+서린, 적비, 연리, 강무, 소소, 령아와 백운선생의 얼굴·손·몸 바탕도 같은 묶음의 VRoid 프로젝트 샘플입니다. 일부 파일은 안쪽 이름표가 'CC0' 대신 'Other'로 되어 있지만, 적힌 조건은 똑같이 수정·재배포·상업적 이용 허용, 출처 표기 불필요입니다. 눈동자와 화장, 얼굴·몸 비율을 고쳤고 머리 모양을 다듬었으며 옷과 무기는 모두 새로 만들었습니다(`src/roster/`).
+
 홍연은 얼굴, 옷, 머리를 부위별로 따로 만들고 이 프로젝트에서 그린 원화의 무늬를 옷감에 입힌 것입니다(`tools/hongyeon/build.py`). 얼굴 입체는 홍길동의 얼굴(위 CC0 모델)을 원화 비율에 맞춰 고친 것이고, 손은 `tools/hongyeon/hand.py`에서 쥔 자세와 쉬는 자세 그대로 새로 조각했으며(xatlas, scikit-image, fast-simplification 필요), 몸 비율은 원화를 [TripoSG](https://github.com/VAST-AI-Research/TripoSG)(MIT)로 바꾼 입체(`tools/image3d/README.md`)를 참고했습니다.
 
 타일라는 Partaevil의 ["Taila (Original work)"](https://sketchfab.com/3d-models/taila-original-work-8ae231b61fc34827be30e2a1edc5b811)를 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 조건으로 쓴 것입니다. 디자인은 원본 그대로이고, 뼈대 이름 정리, 텍스처 압축, 게임용 재질, 치마 속 반바지 색, 검을 바꾸거나 더했습니다. **이 캐릭터가 들어간 게임을 공개할 때는 이 출처 표기를 반드시 남겨야 합니다.** 원본 Blender 파일에서 다시 만들려면 (bpy, numpy, pillow 필요):

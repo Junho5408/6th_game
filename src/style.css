@@ -92,3 +92,5 @@ body.touch #btns{gap:12px;right:18px;bottom:18px;display:grid;grid-template-colu
 @media(max-width:640px){#hint{bottom:220px}#subt{bottom:240px}#talk>div{bottom:40px}}
 #panel:not(:has([data-t="s"].on)) #feel{display:none}
 @media(max-height:480px){#sinfo{margin:2px 0 6px;min-height:20px;font-size:13px!important}#go{margin:8px 0 2px}#more{margin-bottom:6px;gap:2px 16px}#more button{font-size:15px}}
+@media(max-height:620px){#credits{padding:16px}#credits h2{font-size:64px}#credits p{font-size:15px;line-height:1.6;margin:8px 0}#credits h4{margin-top:10px}#credits h4+p{font-size:12px}#credits button{margin-top:8px}}
+#credits{align-items:safe center}
