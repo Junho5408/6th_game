@@ -12,7 +12,8 @@ const V = [
   fs.mkdirSync(OUT, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 760, height: 860 } }); p.on('pageerror', e => console.log('오류', e.message));
   await p.addInitScript(c => localStorage.setItem('ug.c', c), CH); await p.goto(process.env.URL || 'http://localhost:8123/'); await p.waitForFunction(() => window.game && game.draw && !document.getElementById('go').disabled, { timeout: 80000 });
-  await p.evaluate(dbg => { game.manual = true; if (dbg) window.dbg = new Function(dbg); document.getElementById('go').click(); document.getElementById('title').hidden = true; document.getElementById('hud').style.display = 'none'; game.enemies.forEach(e => e.pos.set(50, 0, 50)); }, process.env.DBG || '');
+  await p.evaluate(dbg => { game.manual = true; if (dbg) window.dbg = new Function(dbg); document.getElementById('free').click(); document.getElementById('title').hidden = true; document.getElementById('hud').style.display = 'none'; game.enemies.forEach(e => e.pos.set(50, 0, 50)); }, process.env.DBG || '');
+  await p.waitForFunction(() => !game.busy && game.enemies.length > 4, undefined, { timeout: 60000, polling: 200 }); await p.evaluate(() => { game.dir.clearFoes(); document.getElementById('cover').hidden = true; });
   for (const [name, o] of V) {
     await p.evaluate(o => {
       const h = game.hero, T = n => { for (let i = 0; i < n; i++) { h.inv = 9; game.tick(1 / 60); } }; h.clip = null; h.pos.set(0, .4, 6); h.yaw = .5; h.vel.set(0, 0, 0); for (const k in game.K) game.K[k] = 0; if (game.model.ik) game.model.ik.t = 0; T(70 + (o.wait || 0));
