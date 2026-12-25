@@ -27,7 +27,7 @@ export class Kit {
 export const newU = (em, k = 1) => ({ dis: { value: 0 }, hit: { value: 0 }, em: { value: new THREE.Color(em) }, warn: { value: 0 }, gk: { value: k }, ice: { value: 0 } });
 const HEM = `if(vF.y>.01){float f=fb(vec2(vR.x*12.+vR.z*9.,vR.y*2.+uTime*.8));if(vF.y>1.05-f*.34)discard;`;
 export const DITHER = `{float d=length(vViewPosition);if(d<3.6){vec2 q=mod(floor(gl_FragCoord.xy),4.);float b=fract((q.x*5.+q.y*7.+mod(q.x+q.y,2.)*3.)/16.);if(b>.12+.88*smoothstep(2.6,3.6,d))discard;}}`;
-export const STATE = `outgoingLight+=vec3(.55,.4,.34)*hit;outgoingLight+=vec3(1.,.12,.05)*warn*rimF*2.;`;
+export const STATE = `outgoingLight+=(vec3(.09,.065,.05)+vec3(.8,.62,.5)*rimF)*hit;outgoingLight+=vec3(1.,.12,.05)*warn*rimF*2.;`;
 export const DISSOLVE = `if(dis>0.){float n=fb(vWp.xy*5.+vWp.z*4.);if(n<dis*.95)discard;outgoingLight+=em*4.*(1.-smoothstep(0.,.07,n-dis*.95));}`;
 export function foeMat(U) {
   const m = toon(0xffffff, {

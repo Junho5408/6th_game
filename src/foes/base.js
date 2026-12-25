@@ -101,7 +101,7 @@ export class Foe {
     this.anim(dt, G); this.place();
   }
   bound() { const dx = this.pos.x - this.home.x, dz = this.pos.z - this.home.z, l = hypot(dx, dz), R = this.leash + 1; if (l > R) { this.pos.x = this.home.x + dx * R / l; this.pos.z = this.home.z + dz * R / l; } if (!(this.pos.x === this.pos.x && this.pos.z === this.pos.z)) this.pos.copy(this.home); }
-  embers(G, dt) { if (this.deadT < .3 || Math.random() > dt * 50) return; for (let i = 0; i < (this.elite ? 5 : 2); i++) G.fx?.p(t1.set(this.pos.x + (Math.random() - .5) * .9 * this.scale, this.pos.y + Math.random() * 1.6 * this.scale, this.pos.z + (Math.random() - .5) * .9 * this.scale), t2.set((Math.random() - .5) * .8, 1 + Math.random() * 1.6, (Math.random() - .5) * .8), 1, .13, i % 2 ? this.pal.B : this.pal.C, { g: -1 }); }
+  embers(G, dt) { if (this.deadT < (this.def.dieAt || .3) * .8 || Math.random() > dt * 50) return; for (let i = 0; i < (this.elite ? 5 : 2); i++) G.fx?.p(t1.set(this.pos.x + (Math.random() - .5) * .9 * this.scale, this.pos.y + Math.random() * 1.6 * this.scale, this.pos.z + (Math.random() - .5) * .9 * this.scale), t2.set((Math.random() - .5) * .8, 1 + Math.random() * 1.6, (Math.random() - .5) * .8), 1, .13, i % 2 ? this.pal.B : this.pal.C, { g: -1 }); }
   /* ---------- 자세 ---------- */
   pose(G) { // 지금 상태의 목표 자세와 따라붙는 빠르기
     const D = this.def, base = D.idle(this, this.t); base.fR ||= D.stR || [-.13, 0, -.1]; base.fL ||= D.stL || [.13, 0, .12];
