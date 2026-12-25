@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as DATA from '../../model/jeokbi/jeokbi.js';
 import { V, sin, cos, PI, max, min, abs, pow, lerp, smooth, toon, mesh, sweepGeo } from '../util.js';
 import { loadModel } from '../body.js';
-import { Cast, P, ease, breathe, face, finish, canvas, ctex, BUMP, CREASE, dye, gear, blades, tunic, bands, CROSS, LAY, skirts, tail, hang, brace, wide, sleeves, bladeGeo, rod, tuft, legwear, mane, robe, blouse, silkO, leatherC, leatherO, f3 } from './kit.js';
+import { Cast, P, ease, breathe, face, finish, canvas, ctex, BUMP, CREASE, dye, gear, forged, tunic, bands, CROSS, LAY, skirts, tail, hang, brace, wide, sleeves, bladeGeo, rod, tuft, legwear, mane, robe, blouse, silkO, leatherC, leatherO, f3 } from './kit.js';
 
 /* ---------- 자수: 치맛단의 불길(빨강)과 금 구름줄기(초록) ---------- */
 function fireTex() { const [c, g] = canvas(2048, 1024); const tongue = (x, h, w, b) => { g.beginPath(); g.moveTo(x - w, 1024); g.bezierCurveTo(x - w * 1.1, 1024 - h * .45, x + w * .5 * b, 1024 - h * .5, x + w * .35 * b, 1024 - h); g.bezierCurveTo(x + w * 1.1, 1024 - h * .62, x + w * .9, 1024 - h * .3, x + w, 1024); }; g.lineWidth = 6; for (let i = 0; i < 26; i++) { const x = i * 80 + 20, h = 190 + 150 * abs(sin(i * 2.3)), b = i % 2 ? 1 : -1; tongue(x, h, 58, b); g.fillStyle = 'rgba(255,0,0,.55)'; g.fill(); g.strokeStyle = '#0f0'; g.stroke(); tongue(x, h * .55, 30, -b); g.fillStyle = 'rgba(255,0,0,.95)'; g.fill(); }
@@ -58,9 +58,9 @@ function saber(H, scene) {
 }
 
 export default class Jeokbi extends Cast {
-  constructor(parent) { super(parent, loadModel(DATA, 'jeokbi/')); this.start({ clips: CLIPS, idle: IDLE, stance: breathe(IDLE, GUARD), stride, air, reach: [-.27, -.11], moods: { calm: { smile: .42, browAngry: .22 }, fight: { browAngry: .7, eyeAngry: .35, smile: .25 }, shout: { browAngry: .9, eyeAngry: .5, mouthA: .6 } } }); }
+  constructor(parent) { super(parent, loadModel(DATA, 'jeokbi/')); this.start({ clips: CLIPS, idle: IDLE, stance: breathe(IDLE, GUARD), stride, air, reach: [-.27, -.11], moods: { calm: { smile: .42, browAngry: .22 }, fight: { browAngry: .7, eyeAngry: .35, smile: .25 }, shout: { browAngry: .9, eyeAngry: .5, mouthA: .26 } } }); }
   build(scene, AT, J) {
-    dye(this, { tF: fireTex() }); const M = this.M = { blade: Object.assign(blades(), { emissiveIntensity: .10, metalness: .5, roughness: .28 }) }, H = this, N = AT.neck.y, W = this.W = AT.hips.y + .100, WR = AT.wrL.x;
+    dye(this, { tF: fireTex() }); const M = this.M = { blade: Object.assign(forged(0x76686a), { emissiveIntensity: .05, metalness: .5, roughness: .28 }) }, H = this, N = AT.neck.y, W = this.W = AT.hips.y + .100, WR = AT.wrL.x;
     face(this, { hair: { root: 0x32131a, mid: 0x5a2028, tip: 0xa04438, shine: 0x6a3a34, y: [-.14, -.62] }, brow: 0x3a1016, line: 0x34141a, lash: 0x1c0c10, skin: 0xf4e4d8 });
     Object.assign(M, { metal: toon(0xc8a566, { rim: .3, metal: 1 }), gem: toon(0xff5a30, { rim: .8, emissive: 0xa02010, ei: .6, gloss: 1.6 }), dark: toon(0x2a2226, { rim: .3, metal: 1 }), wrap: H.mk({ fColor: 'float w=abs(fract((vH.y*16.+vH.x*2.))-.5);diffuseColor.rgb=mix(cC*.8,cE*.6,step(.36,w));' }), tassel: H.mk({ fColor: 'diffuseColor.rgb=cC*(.7+.5*vn(vec2(vH.x*30.,1.)))*mix(1.,1.4,vH.y);' }) });
     M.coat = H.mk({ ...LAY, fPars: 'float sv=0.;float fh(vec2 t){return .030*rdg(t.x*34.+.7*sin(t.y*4.+t.x*9.),2.1)*smoothstep(.0,.18,t.y)*(.45+.55*t.y);}', fNormal: BUMP, fColor: `{vec3 m=texture2D(tF,vec2(vH.x,1.-vH.y)).rgb;diffuseColor.rgb=cA*mix(1.20,.86,vH.y);diffuseColor.rgb=mix(diffuseColor.rgb,cB*.8,smoothstep(.52,1.,vH.y)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,mix(cA*1.6,tr,vH.y*.35),m.r*.75);diffuseColor.rgb=mix(diffuseColor.rgb,tr*1.05,m.g*.9);sv=m.g;float x=min(vH.x,1.-vH.x)*1.55,y=(1.-vH.y)*.8,e=min(x,y);diffuseColor.rgb=mix(diffuseColor.rgb,cB*1.2,step(e,.022));diffuseColor.rgb=mix(diffuseColor.rgb,tr,max(step(e,.0040),max(ln(e-.024,.0014),ln(e-.031,.0008))));if(!gl_FrontFacing)diffuseColor.rgb=cC*(.45+.3*vn(vec2(vH.x*40.,vH.y*2.)));}`, fOut: `${CREASE()}if(gl_FrontFacing)${silkO('.8')}outgoingLight+=tr*sv*.14;outgoingLight+=hA*hP*.45*smoothstep(.90,1.,vH.y);` });

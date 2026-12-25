@@ -28,8 +28,8 @@ const p = o => P(o, GUARD), K = {
 };
 const E = (a, k) => ease(a, GUARD, k), PU = { thin: 1, thrust: 1, size: .62 };
 export const CLIPS = {
-  a1: { dur: .7, cancel: .22, keys: [[0, K.a1w], [.05, K.a1w], [.11, K.a1h], [.22, K.a1h], [.7, E(K.a1h)]], move: [.03, .14, 9], hits: [{ t: .09, mult: .9, range: 2.7, arc: 1.7, fx: PU }] },
-  a2: { dur: .85, cancel: .30, keys: [[0, K.a2w], [.09, K.a2w], [.17, K.a2h], [.34, K.a2h], [.85, E(K.a2h)]], move: [.07, .2, 11], hits: [{ t: .14, mult: 1.25, range: 3, arc: 1.7, fx: { ...PU, size: .8 } }] },
+  a1: { dur: .7, cancel: .22, keys: [[0, K.a1w], [.05, K.a1w], [.11, K.a1h], [.22, K.a1h], [.7, E(K.a1h)]], move: [.03, .14, 9], art: 'jab', cast: .02, tip: [.62, 'L'], hits: [{ t: .09, mult: .9, range: 2.7, arc: 1.7, fx: PU }] },
+  a2: { dur: .85, cancel: .30, keys: [[0, K.a2w], [.09, K.a2w], [.17, K.a2h], [.34, K.a2h], [.85, E(K.a2h)]], move: [.07, .2, 11], art: 'jab', cast: .02, tip: [.80, 'R'], hits: [{ t: .14, mult: 1.25, range: 3, arc: 1.7, fx: { ...PU, size: .8 } }] },
   a3: { dur: .95, cancel: .40, shout: 1, keys: [[0, K.a3w], [.12, K.a3w], [.22, K.a3h], [.42, K.a3h], [.95, E(K.a3h, .5)]], move: [.08, .24, 7], hits: [{ t: .18, mult: 1.35, range: 2.9, arc: 2, force: 5, fx: { roll: 1.5, arc: 2.6, flip: 1, size: .85 } }] },
   a4: { dur: 1.05, cancel: .52, spin: [.04, .34, PI * 2], keys: [[0, K.a4w], [.06, K.a4w], [.18, K.a4m], [.30, K.a4h], [.46, K.a4h], [.62, K.a4e], [1.05, E(K.a4e, .5)]], move: [.06, .36, 7], hits: [{ t: .30, mult: 1.6, range: 3.2, arc: 3.6, force: 7, fx: { roll: -.20, arc: 4.2, size: .95 } }] },
   a5: { dur: 1.4, cancel: .74, shout: 1, heavy: 1, keys: [[0, K.a3w], [.08, K.a5w], [.30, K.a5w], [.40, K.a5h], [.82, K.a5h], [1.4, E(K.a5h, .5)]], move: [.08, .38, 8], hits: [{ t: .37, mult: 2.9, range: 3.8, arc: 7, force: 8, fx: { roll: PI / 2, arc: 2.8, slam: 1 } }] },
@@ -69,15 +69,15 @@ export default class Gangmu extends Cast {
   }
   gauntlet(S, AT, J) {
     const { M } = this, s = S === 'R' ? -1 : 1, el = J['el' + S], wr = J['wr' + S];
-    brace(this, S, M.gaunt, M.metal, [[.0290, .006], [.0420, .010], [.0475, .030], [.0520, .100], [.0600, .150], [.0660, .172], [.0600, .174]], [[.010, .0420, .0052], [.034, .0480, .0036], [.170, .0650, .0056]]);
+    brace(this, S, M.gaunt, M.metal, [[.0480, .012], [.0545, .015], [.0560, .034], [.0560, .100], [.0600, .150], [.0660, .172], [.0600, .174]], [[.015, .0545, .0050], [.040, .0565, .0034], [.170, .0650, .0056]]);
     const y = -(AT.wrL.x - AT.elL.x); for (let i = 0; i < 3; i++) mesh(sweepGeo([[s * .048, y + .055 + i * .040, 0], [s * .066, y + .072 + i * .042, 0], [s * .076, y + .100 + i * .045, 0]], .011, .016 - i * .002, V(1, 0, 0), 12, 8, u => 1 - u * .85), M.metal, el); mesh(new THREE.OctahedronGeometry(.013).scale(.7, 1.3, 1.2), M.gem, el, [s * .050, y + .040, 0]);
     // 손등판과 정권. 손바닥이 -s x, 주먹 앞이 -y
-    const plate = (pts, w, t, m, wf) => mesh(sweepGeo(pts, w, t, V(1, 0, 0), 16, 10, wf), m, wr); plate([[s * .020, .012, .004], [s * .036, -.030, .006], [s * .038, -.070, .006], [s * .026, -.104, .006]], .046, .010, M.gaunt, u => .86 + .20 * u); for (const [k, r] of [[-.72, .0040], [1, .0044]]) { const u = k < 0 ? .06 : .97; mesh(new THREE.CapsuleGeometry(r, .070, 4, 10).rotateX(PI / 2), M.metal, wr, [s * lerp(.024, .030, u), lerp(.004, -.100, u), .006]); }
-    for (let i = 0; i < 4; i++) { const z = .034 - i * .0215; mesh(new THREE.OctahedronGeometry(.0165, 1).scale(1, 1.15, .72), M.metal, wr, [s * .006, -.112 + abs(i - 1.4) * .004, z]); mesh(new THREE.ConeGeometry(.0075, .020, 6).rotateX(PI), M.metal, wr, [s * .006, -.134 + abs(i - 1.4) * .004, z]); } mesh(new THREE.OctahedronGeometry(.012).scale(.6, 1.3, 1.3), M.gem, wr, [s * .047, -.050, .006]);
+    const plate = (pts, w, t, m, wf) => mesh(sweepGeo(pts, w, t, V(1, 0, 0), 16, 10, wf), m, wr); plate([[s * .020, .012, .004], [s * .036, -.030, .006], [s * .038, -.070, .006], [s * .026, -.104, .006]], .046, .010, M.gaunt, u => .86 + .20 * u); for (const [k, r] of [[-.72, .0040], [1, .0044]]) { const u = k < 0 ? .06 : .97; mesh(new THREE.CapsuleGeometry(r, .062, 4, 10).rotateX(PI / 2), M.metal, wr, [s * lerp(.024, .030, u), lerp(.004, -.100, u), .006]); }
+    ['Index', 'Middle', 'Ring', 'Little'].forEach((f, i) => { const j = J[f + '0' + S], c = J[f + '1' + S].position, r = i === 3 ? .0098 : .0112, at = [c.x * .5 + s * r, c.y * .5, c.z * .5]; mesh(new THREE.SphereGeometry(1, 14, 10).scale(.0070, c.length() * .52, .0104), M.metal, j, at); mesh(new THREE.ConeGeometry(.0062, .013, 6).rotateZ(-s * PI / 2), M.metal, j, [at[0] + s * .010, at[1], at[2]]); }); // 정권 쇠는 손가락 첫 마디에 붙어 함께 굽는다 mesh(new THREE.OctahedronGeometry(.012).scale(.6, 1.3, 1.3), M.gem, wr, [s * .047, -.050, .006]);
   }
   hairdo(scene, J) { // 이마띠와 뒤로 날리는 매듭
     const { M } = this, h = J.head, n = 48, pts = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * PI * 2; return [sin(a) * .0825, .104 - .012 * cos(a), .010 + cos(a) * .0975]; }); this.bandMesh = mesh(sweepGeo(pts, .0135, .0036, i => V(sin(i / n * PI * 2), .1, cos(i / n * PI * 2)), n + 1, 8), M.sash, h); mesh(new THREE.SphereGeometry(.014, 14, 10).scale(1.2, .9, .8), M.sash, h, [0, .138, -.094]);
-    for (const [x, l] of [[.012, .42], [-.012, .34]]) this.chains.push(tuft(scene, h, [x, .134, -.100], l, .012, M.tail, { stiff: .2, air: 1.4, g: 10, wf: u => .7 + .5 * u, dir: [x * 14, -.5, -1] }));
+    for (const [x, l] of [[.012, .42], [-.012, .34]]) this.chains.push(tuft(scene, h, [x, .134, -.100], l, .012, M.tail, { stiff: .42, air: .8, g: 12, side: Math.sign(x) * .105, wf: u => .7 + .5 * u, dir: [x * 14, -.5, -1] }));
   }
   grips() { for (const S of ['R', 'L']) this.fist(S, [.95, .96, .98, 1]); }
   setGear(w, a) { gear(this, w, a); this.M.gaunt.uniforms; this.M.metal.color.set(w.metal ?? a.trim); }

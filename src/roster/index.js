@@ -57,4 +57,4 @@ export const ROSTER = [
     ], load: () => mod(import('./ryeonga.js')) },
 ];
 // 싸우지 않는 인물. 명단에는 넣지 않고 이야기 장면에서만 불러 쓴다
-export const NPC = { master: { id: 'master', name: '백운선생', hanja: '白雲先生', face: { hair: '#dfe1e2', robe: '#d8d6d0', trim: '#9aa4a8' }, load: () => mod(import('./master.js')) } };
+export const NPC = { master: { id: 'master', name: '백운선생', hanja: '白雲先生', face: { hair: '#dfe1e2', robe: '#a3a29e', trim: '#9aa4a8' }, load: () => mod(import('./master.js')) } };
