@@ -68,7 +68,7 @@ const STAR = [
 ];
 const COAT = [
   { id: 'hangseong', name: '항성 외투', hanja: '恒星外套', stars: 5, hp: 260, def: 36, speed: 1.08,
-    desc: '주황 테를 두른 남색 외투. 원작 그대로의 차림이다.', passive: '이동 속도 +8%',
+    desc: '주황 테를 두른 남색 외투. 별이 뜨기 직전의 하늘빛이다.', passive: '이동 속도 +8%',
     robe: 0x33364c, inner: 0x9cc4ee, trim: 0xe08038, sash: 0x1d1f2a, hem: 0xe08038 },
   { id: 'simya', name: '심야 외투', hanja: '深夜外套', stars: 4, hp: 420, def: 58, speed: 1.0,
     desc: '검게 물들이고 붉은 테를 두른 외투.', passive: '생명력이 크다',
@@ -102,7 +102,7 @@ const PIPE = [
 ];
 const PEONY = [
   { id: 'moran', name: '모란 장포', hanja: '牡丹長袍', stars: 5, hp: 280, def: 38, speed: 1.05,
-    desc: '다홍 비단에 모란을 수놓은 장포. 원화 그대로의 차림이다.', passive: '이동 속도 +5%',
+    desc: '다홍 비단에 모란을 수놓은 장포. 소매 끝에서 연기 냄새가 난다.', passive: '이동 속도 +5%',
     robe: 0x7a1c22, inner: 0xe6dccd, trim: 0xb98d4a, sash: 0x1b181c, hem: 0xb0302c },
   { id: 'jaran', name: '자란 장포', hanja: '紫蘭長袍', stars: 4, hp: 460, def: 60, speed: 1.0,
     desc: '같은 자수를 짙은 보랏빛으로 물들인 장포.', passive: '생명력이 크다',
@@ -129,9 +129,9 @@ import { ROSTER } from './roster/index.js';
 export const CHARS = [
   { id: 'unhwi', name: '운휘', hanja: '雲輝', title: '구름을 베는 검', desc: '검기를 날려 넓게 베는 검객. 만 자루 검을 불러 내리꽂는다.', e: '청명검기', q: ['만검귀종', '萬劍歸宗'], weapons: WEAPONS, armors: ARMORS },
   { id: 'gildong', name: '홍길동', hanja: '洪吉童', title: '팔도를 누비는 의적', desc: '분신과 함께 달려드는 도술 검객. 여덟 분신이 사방에서 몰아친다.', e: '분신술', q: ['팔도분신', '八道分身'], weapons: HWANDO, armors: MUBOK, hat: true },
-  { id: 'taila', name: '타일라', hanja: 'TAILA', title: '별빛을 뽑는 검', desc: '빠르게 베고 낮게 멈추는 검객. 원작 모델: Partaevil (CC BY 4.0)', e: '성광참', q: ['유성검우', '流星劍雨'], weapons: STAR, armors: COAT },
-  { id: 'byeokha', name: '벽하', hanja: '碧霞', title: '푸른 노을의 호위무사', desc: '은발의 발도술 검객. 스쳐 지나간 뒤 칼을 넣는 순간 베인 자국이 터진다. 얼굴 원작: Partaevil (CC BY 4.0), 변형함', e: '벽하참', q: ['비취검림', '翡翠劍林'], weapons: JADE, armors: LONG },
+  { id: 'taila', name: '타일라', hanja: 'TAILA', title: '별빛을 뽑는 검', desc: '빠르게 베고 낮게 멈추는 검객. 별빛을 접었다 펴며 싸운다.', e: '성광참', q: ['유성검우', '流星劍雨'], weapons: STAR, armors: COAT },
+  { id: 'byeokha', name: '벽하', hanja: '碧霞', title: '푸른 노을의 호위무사', desc: '은발의 발도술 검객. 스쳐 지나간 뒤 칼을 넣는 순간 베인 자국이 터진다.', e: '벽하참', q: ['비취검림', '翡翠劍林'], weapons: JADE, armors: LONG },
   { id: 'hongyeon', name: '홍연', hanja: '紅煙', title: '붉은 연기를 부리는 이', desc: '긴 장죽을 휘두르는 연기술사. 불씨가 지나간 자리에 붉은 연기가 남는다.', e: '홍연파', q: ['만개홍련', '滿開紅蓮'], weapons: PIPE, armors: PEONY },
-  { id: 'mukran', name: '묵란', hanja: '墨蘭', title: '실 끝을 쥔 정보상', desc: '늘 웃고 있어 속을 알 수 없는 정보상. 은실로 적을 한데 끌어모아 쇠부채로 벤다. 몸 바탕: VRoid 샘플 (CC0), 변형함', e: '은사견', q: ['천사만루', '千絲萬縷'], weapons: FAN, armors: INK },
+  { id: 'mukran', name: '묵란', hanja: '墨蘭', title: '실 끝을 쥔 정보상', desc: '늘 웃고 있어 속을 알 수 없는 정보상. 은실로 적을 한데 끌어모아 쇠부채로 벤다.', e: '은사견', q: ['천사만루', '千絲萬縷'], weapons: FAN, armors: INK },
   ...ROSTER,
 ];
