@@ -67,7 +67,7 @@ node tools/review/shots.js hongyeon shots
 
 ## 캐릭터 모델
 
-운휘의 얼굴·머리·손·몸은 VRoid 프로젝트의 샘플 모델 '千駄ヶ谷篠'(Sendagaya Shino)를, 홍길동은 같은 곳의 'HairSample_Male'을 고쳐 만들었습니다.
+운휘의 얼굴·머리·손·몸은 VRoid 프로젝트의 샘플 모델 '千駄ヶ谷篠'(Sendagaya Shino)를, 홍길동은 같은 곳의 'HairSample_Male'을 고쳐 만들었습니다. 묵란은 Shino의 얼굴·몸·뒷머리에 'AvatarSample_F'의 앞머리 다발을 합쳐 다시 빗고 칠했습니다.
 [OpenGameArt](https://opengameart.org/content/vroid-studio-cc0-models)에서 CC0로 배포되며, 파일에도 수정·재배포·상업적 이용 허용, 출처 표기 불필요로 적혀 있습니다. 의상은 이 프로젝트에서 새로 만들었습니다.
 
 홍연은 얼굴, 옷, 머리를 부위별로 따로 만들고 이 프로젝트에서 그린 원화의 무늬를 옷감에 입힌 것입니다(`tools/hongyeon/build.py`). 얼굴 입체는 홍길동의 얼굴(위 CC0 모델)을 원화 비율에 맞춰 고친 것이고, 손은 `tools/hongyeon/hand.py`에서 쥔 자세와 쉬는 자세 그대로 새로 조각했으며(xatlas, scikit-image, fast-simplification 필요), 몸 비율은 원화를 [TripoSG](https://github.com/VAST-AI-Research/TripoSG)(MIT)로 바꾼 입체(`tools/image3d/README.md`)를 참고했습니다.
@@ -91,7 +91,7 @@ VRoid Studio에서 내보낸 다른 VRM 0.x 파일로 바꾸려면 (numpy, pillo
 ```bash
 python3 tools/bake.py 내모델.vrm model                   # 운휘
 python3 tools/bake.py 내모델.vrm model/gildong gildong   # 홍길동
-python3 tools/bake.py 내모델.vrm model/mukran mukran      # 묵란
+python3 tools/bake.py 내모델.vrm model/mukran mukran 앞머리모델.vrm   # 묵란 (뒷머리는 첫 모델, 앞머리는 둘째 모델)
 ```
 
 몸 비율은 `tools/bake.py` 위쪽의 `CFG`로 조절합니다. 앞머리 손질은 지금 모델에 맞춘 것이라 다른 머리 모양에서는 손봐야 할 수 있습니다.

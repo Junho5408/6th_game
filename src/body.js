@@ -48,7 +48,7 @@ export class Body {
     M.cap.alphaTest = .4; M.cap.side = THREE.DoubleSide; M.scalp = toon(scalp, { rim: 0 }); M.face.emissive.set(0x1c1210); M.skin.emissive.set(0x1c1210);
     const flat = (map, color, order) => { const m = new THREE.MeshBasicMaterial({ map, color }); if (order) { m.transparent = true; m.depthWrite = false; m.userData.order = order; } return m; };
     this.add(geometry('f_skin'), M.face, true, true); this.add(geometry('skin'), M.skin, true, true); this.add(geometry('hair'), M.hair, true, true); if (META.parts.cap) this.add(geometry('cap'), M.cap, false); this.add(geometry('scalp'), M.scalp, false);
-    for (const [k, m] of [['mouth', flat(T.mouth, 0xd8c0c0)], ['white', flat(T.white, 0xd9d6e2)], ['iris', flat(T.iris, 0xffffff, 1)], ['spark', flat(T.spark, 0xffffff, 2)], ['line', flat(T.line, 0x57303a, 3)], ['lash', flat(T.lash, 0x3a2030, 4)], ['brow', flat(T.brow, brow, 5)]]) { const o = this.add(geometry('f_' + k), m, false); o.castShadow = false; o.renderOrder = m.userData.order || 0; }
+    for (const [k, m] of [['mouth', flat(T.mouth, 0xd8c0c0)], ['white', flat(T.white, 0xd9d6e2)], ['iris', flat(T.iris, 0xffffff, 1)], ['spark', flat(T.spark, 0xffffff, 2)], ['line', flat(T.line, c.line ?? 0x57303a, 3)], ['lash', flat(T.lash, c.lash ?? 0x3a2030, 4)], ['brow', flat(T.brow, brow, 5)]]) { const o = this.add(geometry('f_' + k), m, false); o.castShadow = false; o.renderOrder = m.userData.order || 0; }
   }
   express(w, dt) { for (const [m, names] of this.faces) names.forEach((n, i) => m.morphTargetInfluences[i] = damp(m.morphTargetInfluences[i], w[n] || 0, n === 'close' ? 38 : 14, dt)); }
   // 치마는 앞으로 든 허벅지(뒤쪽 가닥은 뒤로 뻗은 허벅지)를 따라 들린다
