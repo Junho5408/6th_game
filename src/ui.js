@@ -5,7 +5,8 @@ import { CHAPTERS } from './story.js';
 import * as WORLD from './world.js';
 const { ARENA, pathX, AREAS } = WORLD;
 const $ = id => document.getElementById(id), hex = c => '#' + c.toString(16).padStart(6, '0');
-const pic = (n, alt = '') => `<img src="art/${n}.webp" alt="${alt}" draggable="false">`, josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c % 28 ? a : b); };
+const pic = (n, alt = '') => `<img src="art/${n}.webp" alt="${alt}" draggable="false">`;
+export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c % 28 ? a : b); };
 const NUM = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한'];
 export class UI {
   constructor(g) {
@@ -21,10 +22,10 @@ export class UI {
   goal(a, b = '') { this.n.qg.textContent = a; this.n.qn.textContent = b; this.n.qg.parentElement.classList.toggle('none', !a); }
   chapter(c) { this.n.qh.textContent = `${c.no ? c.no + ' ' : ''}${c.name}`; }
   hint(s) { const h = this.n.hint; h.textContent = s; h.classList.add('on'); clearTimeout(this.ht); this.ht = setTimeout(() => h.classList.remove('on'), 9000); }
-  card(a, b, c = '', t = 3) { const e = this.n.card, k = e.lastElementChild.children; e.firstElementChild.textContent = a; k[0].textContent = b; k[1].textContent = c; e.classList.remove('on'); void e.offsetWidth; e.style.animationDuration = t + 's'; e.classList.add('on'); }
+card(a, b, c = '', t = 3, art = '') { const e = this.n.card, [m, p, d] = e.children; m.textContent = a; p.innerHTML = art; d.children[0].textContent = b; d.children[1].textContent = c; e.classList.remove('on'); void e.offsetWidth; e.style.animationDuration = t + 's'; e.classList.add('on'); }
   sub(a, b, t = 4) { const e = this.n.subt; e.innerHTML = '<b></b><span></span>'; e.children[0].textContent = a || ''; e.children[1].textContent = b; e.classList.add('on'); clearTimeout(this.st2); this.st2 = setTimeout(() => e.classList.remove('on'), t * 1000); }
   stat() { const n = this.n; n.lv.textContent = `경지 ${S.lv}단`; n.xp.style.transform = `scaleX(${S.lv >= MAXLV ? 1 : Math.min(1, S.exp / need(S.lv))})`; n.bPill.querySelector('u').textContent = S.pills; }
-  text(p, s, cls) { const d = document.createElement('div'); d.className = 'dmg ' + (cls || ''); d.textContent = s; this.n.float.append(d); (this.txt ||= []).push({ d, p: p.clone(), t: 0, dx: [0, 46, -46, 70, -70][this.tk = ((this.tk ?? -1) + 1) % 5] }); }
+  text(p, s, cls) { const d = document.createElement('div'); d.className = 'dmg ' + (cls || ''); d.textContent = s; this.n.float.append(d); (this.txt ||= []).push({ d, p: p.clone(), t: 0, dx: [0, 58, -58, 34, -34][this.tk = ((this.tk ?? -1) + 1) % 5], dy: [0, -12, -22, -44, -50][this.tk] }); }
   toast(s, t = 2.2) { this.n.toast.textContent = s; this.n.toast.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => this.n.toast.classList.remove('on'), t * 1000); }
   skill(a, b) { const s = this.n.skillname; s.children[0].textContent = a; s.children[1].textContent = b; s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }
   hurt() { this.n.vig.animate([{ opacity: .8 }, { opacity: 0 }], 450); }
@@ -34,17 +35,17 @@ export class UI {
     const g = this.g, T = this.tab, w = T === 'w', P = T === 'c', it = this.n.items, dt = this.n.detail; document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === T); b.setAttribute('aria-pressed', b.dataset.t === T); });
     $('set').hidden = T !== 's'; it.className = { c: 'folk', w: 'gear', a: 'gear', m: 'road', s: 'sound' }[T]; if (T === 'm') return this.drawMap(); if (T === 's') return this.drawSet();
     const c = g.char, cur = P ? c : w ? g.weapon : g.armor, s = g.stats, o = g.prevStats || s, pc = v => Math.round(v * 100) + '%', row = (n, a, b, f = x => x) => `<dt>${n}</dt><dd>${f(a)}${Math.abs(a - b) > .001 ? ` <span class="${a > b ? 'up' : 'dn'}">${a > b ? '+' : '−'}${f(Math.abs(a - b))}</span>` : ''}</dd>`;
-    const table = `<dl>${row('공격력', s.atk, o.atk)}${row('생명력', s.hp, o.hp)}${row('방어력', s.def, o.def)}${row('치명타 확률', s.cr, o.cr, pc)}${row('치명타 피해', s.cd, o.cd, pc)}${row('이동 속도', s.speed, o.speed, pc)}</dl>`;
+    const A = { atk: row('공격력', s.atk, o.atk), hp: row('생명력', s.hp, o.hp), def: row('방어력', s.def, o.def), cr: row('치명타 확률', s.cr, o.cr, pc), cd: row('치명타 피해', s.cd, o.cd, pc), sp: row('이동 속도', s.speed, o.speed, pc) }, table = `<dl class="${P ? '' : 'big'}">${(P ? ['atk', 'hp', 'def', 'cr', 'cd', 'sp'] : w ? ['atk', 'cr', 'cd'] : ['hp', 'def', 'sp']).map(k => A[k]).join('')}</dl>`;
     if (P) {
       const left = CHARS.length - S.own.length; it.innerHTML = CHARS.map((x, i) => S.own.includes(x.id) ? `<button data-i="${i}" class="${x === c ? 'on' : ''}">${pic(x.id)}<b>${x.name}</b>${S.party.includes(x.id) ? `<em>${S.party.indexOf(x.id) + 1}</em>` : ''}</button>` : '').join('') + (left ? `<p>이야기를 따라가면 ${NUM[left]} 명을 더 만납니다.</p>` : '');
       const inP = S.party.includes(c.id), full = S.party.length > 3 && !inP; dt.innerHTML = `<h3>${c.name} <small>${c.title}</small></h3><p>${c.desc}</p><p class="arts"><i class="mini">${c.e}</i><i class="mini q">${c.q[0]}</i></p><button id="pin" class="act${inP ? ' plain' : ''}" ${full || (inP && S.party.length < 2) ? 'disabled' : ''}>${full ? '일행이 네 명이라 더 데려갈 수 없습니다' : inP ? '일행에서 빼기' : '일행으로 데려가기'}</button>${table}`; return;
     }
-    const L = w ? c.weapons : c.armors; it.innerHTML = L.map((x, i) => { const ok = owned(c, T, i), u = upOf(x); return `<button data-i="${i}" class="${x === cur ? 'on' : ''}${ok ? '' : ' no'}" ${ok ? '' : 'disabled'}>${pic(`${c.id}.${T}${i}`)}<span><b>${x.name}${u ? ` <u>${u}번 벼림</u>` : ''}</b><small>${ok ? x.passive : '보물 상자에 들어 있습니다'}</small></span></button>`; }).join('');
+    const L = w ? c.weapons : c.armors; it.innerHTML = L.map((x, i) => { const ok = owned(c, T, i), u = upOf(x); return `<button data-i="${i}" class="${x === cur ? 'on' : ''}${ok ? '' : ' no'}" ${ok ? '' : 'disabled'}>${pic(`${c.id}.${T}${i}`)}<span><b>${x.name}${u ? ` <u>${u}번 벼림</u>` : ''}</b><small>${x.passive}</small></span></button>`; }).join('') + (L.some((x, i) => !owned(c, T, i)) ? '<p>흐린 것은 길가의 보물 상자를 열면 얻습니다.</p>' : '');
     const u = upOf(cur), cost = upCost(cur), poor = S.ore < cost;
     dt.innerHTML = `<p>${cur.desc}</p><button id="forge" class="act" ${u >= MAXUP || poor ? 'disabled' : ''}>${u >= MAXUP ? '더 벼릴 수 없습니다' : poor ? `벼리려면 현철이 ${cost - S.ore}개 더 필요합니다` : `현철 ${cost}개로 벼리기`}</button><p class="ore">가진 현철 ${S.ore}개</p>${c.hat && !w ? `<button id="hat" class="act plain">${g.hat ? '삿갓 벗기' : '삿갓 쓰기'}</button>` : ''}${table}`;
   }
   drawMap() {
-    const best = S.free ? 5 : Math.min(5, Math.max(S.best, S.ch)), rest = 5 - best; this.n.items.innerHTML = CHAPTERS.slice(0, best + 1).map((c, i) => { const now = !S.free && i === S.ch, a = AREAS?.[c.area] || { name: c.area }; return `<section class="${now ? 'on' : ''}"><h4>${a.name}</h4><p>${c.no} ${c.name}</p><div><button data-go="${i}">${S.free ? '이곳으로 가기' : now ? '이야기로 돌아가기' : '이야기 다시 보기'}</button>${S.free || i < Math.max(S.best, S.ch) ? `<button data-go="${i}" data-w="trial">흑무 비경</button>` : ''}</div></section>`; }).join('') + (rest ? `<p class="rest">이 길 끝에 ${NUM[rest]} 곳이 더 있습니다.</p>` : '');
+    const best = S.free ? 5 : Math.min(5, Math.max(S.best, S.ch)), rest = 5 - best; this.n.items.innerHTML = CHAPTERS.slice(0, best + 1).map((c, i) => { const now = !S.free && i === S.ch, a = AREAS?.[c.area] || { name: c.area }; return `<section class="${now ? 'on' : ''}">${pic('area.' + c.area)}<h4>${a.name}</h4><p>${c.no} ${c.name}</p><div><button data-go="${i}">${S.free ? '이곳으로 가기' : now ? '이야기로 돌아가기' : '이야기 다시 보기'}</button>${S.free || i < Math.max(S.best, S.ch) ? `<button data-go="${i}" data-w="trial">흑무 비경</button>` : ''}</div></section>`; }).join('') + (rest ? `<p class="rest">이 길 끝에 ${NUM[rest]} 곳이 더 있습니다.</p>` : '');
     this.n.detail.innerHTML = best || S.free ? `<p>흑무 비경에서는 층마다 적이 몰려옵니다. 다섯 층마다 우두머리가 나오고, 한 층을 넘기면 현철을 얻습니다.${S.trial ? ` 지금까지 ${S.trial}층까지 올랐습니다.` : ''}</p>` : '';
   }
   drawSet() {
@@ -55,7 +56,7 @@ export class UI {
     const g = this.g, H = g.hero, n = this.n, sx = (e, v) => e.style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`;
     sx(n.hp, H.hp / g.stats.hp); sx(n.hpL, H.hp / g.stats.hp); n.hpT.textContent = Math.max(0, Math.ceil(H.hp)); sx(n.st, H.stam / 100);
     const cd = (b, t, T) => { const e = b.querySelector('em'); e.style.setProperty('--p', t > 0 ? t / T * 100 + '%' : '0%'); e.textContent = t > 0 ? t.toFixed(1) : ''; b.classList.toggle('cd', t > 0); }; cd(n.bE, H.cdE, 6); cd(n.bQ, H.cdQ, 12); n.bQ.style.setProperty('--e', H.energy + '%'); n.bQ.classList.toggle('full', H.energy >= 100 && H.cdQ <= 0);
-    this.txt = (this.txt || []).filter(o => { o.t += dt; if (o.t > .95) { o.d.remove(); return false; } const q = this.project(o.p, cam, w, h), k = Math.min(1, o.t * 9), s = 1.7 - .7 * k; o.d.style.transform = q ? `translate(${q[0] + o.dx * k}px,${q[1] - 30 - o.t * 50}px) translate(-50%,-50%) scale(${s})` : 'scale(0)'; o.d.style.opacity = o.t > .6 ? 1 - (o.t - .6) / .35 : 1; return true; });
+    this.txt = (this.txt || []).filter(o => { o.t += dt; if (o.t > .95) { o.d.remove(); return false; } const q = this.project(o.p, cam, w, h), k = Math.min(1, o.t * 9), s = 1.7 - .7 * k; o.d.style.transform = q ? `translate(${q[0] + o.dx * k}px,${q[1] - 30 + o.dy * k - o.t * 50}px) translate(-50%,-50%) scale(${s})` : 'scale(0)'; o.d.style.opacity = o.t > .6 ? 1 - (o.t - .6) / .35 : 1; return true; });
     let boss = null;
     for (const e of g.enemies) {
       if (e.elite) { if (!e.dead && (e.state !== 'idle' || g.dir?.st.boss === e)) boss = e; continue; } let b = this.bars.get(e); if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<span></span><u><i></i></u>'; b.firstChild.textContent = e.name; n.float.append(b); this.bars.set(e, b); }

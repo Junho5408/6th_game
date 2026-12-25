@@ -33,26 +33,26 @@
   </div>
   <div id="stick"><i></i></div>
   <div id="skillname"><b></b><span></span></div>
-  <div id="hint"></div><div id="card"><small></small><div><b></b><span></span></div></div><div id="subt"></div><div id="toast"></div><div id="vig"></div>
+  <div id="hint"></div><div id="card"><small></small><p></p><div><b></b><span></span></div></div><div id="subt"></div><div id="toast"></div><div id="vig"></div>
 </div>
 <aside id="panel" class="book" hidden>
   <header><nav id="tabs" aria-label="봇짐"><button data-t="c">인물</button><button data-t="w">무기</button><button data-t="a">옷</button><button data-t="m">지도</button><button data-t="s">설정</button></nav><button id="close">닫기</button></header>
   <div id="items"></div>
   <div id="detail"></div>
   <div id="set">
-    <div id="feel" role="group" aria-label="타격감 세기"><span>타격감</span><button>가볍게</button><button>보통</button><button>묵직하게</button></div>
-    <button id="glow"></button>
+    <div id="feel" class="pick" role="group" aria-label="타격감 세기"><span>타격감</span><button>가볍게</button><button>보통</button><button>묵직하게</button></div>
+    <div id="glow" class="pick" role="group" aria-label="빛 번짐"><span>빛 번짐</span><button>끄기</button><button>켜기</button></div>
     <div id="keyslot"></div>
     <p class="made">타일라와 벽하의 얼굴은 Partaevil의 “Taila (Original work)”를 고쳐 썼습니다(CC BY 4.0). 다른 인물은 VRoid 프로젝트 샘플 모델을 바탕으로 만들었고, 화면은 Three.js(MIT)로 그립니다.</p>
   </div>
 </aside>
 <div id="talk" hidden><div><h3><b></b><small></small></h3><p></p></div><nav><button id="tauto">자동</button><button id="tskip">건너뛰기</button></nav></div>
 <div id="cover" class="book"><p id="ctip"></p><i><u id="cbar"></u></i></div>
-<section id="credits" hidden><div class="book"><h2 class="slip">운검록</h2><div><p>안개가 걷힌 산문 앞에 찻잔이 여러 개 놓였다. 스승의 것, 사백의 것, 함께 걸어온 이들의 것.</p><p class="made">타일라와 벽하의 얼굴은 Partaevil의 “Taila (Original work)”를 고쳐 썼습니다(CC BY 4.0). 다른 인물은 VRoid 프로젝트 샘플 모델을 바탕으로 만들었고, 화면은 Three.js(MIT)로 그립니다.</p><button id="cend">단풍숲으로 돌아가기</button></div></div></section>
+<section id="credits" hidden><div class="book"><div><h2>운검록 끝</h2><p>안개가 걷힌 산문 앞에 찻잔이 여러 개 놓였다. 스승의 것, 사백의 것, 함께 걸어온 이들의 것.</p><ul id="cast"></ul><p class="made">타일라와 벽하의 얼굴은 Partaevil의 “Taila (Original work)”를 고쳐 썼습니다(CC BY 4.0). 다른 인물은 VRoid 프로젝트 샘플 모델을 바탕으로 만들었고, 화면은 Three.js(MIT)로 그립니다.</p><button id="cend">단풍숲으로 돌아가기</button></div></div></section>
 <main id="title"><div class="book">
   <h1 class="slip">운검록</h1>
   <nav><button id="go" disabled>숲을 불러오는 중</button><p id="sinfo"></p><button id="new" hidden>처음부터 하기</button><button id="free" hidden>연습장</button><button id="how">조작법</button></nav>
-  <div id="keys" hidden><dl><dt>W A S D</dt><dd>걷기</dd><dt>Shift</dt><dd>짧게 누르면 회피, 누르고 있으면 질주</dd><dt>Space</dt><dd>도약. 공중에서 한 번 더 뛰고, 누르고 있으면 활공</dd><dt>왼쪽 클릭</dt><dd>공격</dd><dt>E</dt><dd>기술</dd><dt>Q</dt><dd>오의</dd><dt>1 2 3 4</dt><dd>동료와 교대</dd><dt>Tab</dt><dd>적 고정</dd><dt>R</dt><dd>환약 먹기</dd><dt>F</dt><dd>상자 열기</dd><dt>C</dt><dd>봇짐</dd><dt>Esc</dt><dd>커서 꺼내기</dd></dl><p id="tkeys">화면 왼쪽을 끌면 걷고, 오른쪽을 끌면 둘러봅니다. 휴대폰은 가로로 눕히면 편합니다.</p></div>
+  <div id="keys" hidden><dl><dt>W A S D</dt><dd>걷기</dd><dt>Shift</dt><dd>회피, 누르고 있으면 질주</dd><dt>Space</dt><dd>도약, 공중에서 누르고 있으면 활공</dd><dt>왼쪽 클릭</dt><dd>공격</dd><dt>E</dt><dd>기술</dd><dt>Q</dt><dd>오의</dd><dt>1 2 3 4</dt><dd>동료와 교대</dd><dt>Tab</dt><dd>적 고정</dd><dt>R</dt><dd>환약 먹기</dd><dt>F</dt><dd>상자 열기</dd><dt>C</dt><dd>봇짐</dd><dt>Esc</dt><dd>커서 꺼내기</dd></dl><dl id="tkeys"><dt>화면 왼쪽</dt><dd>끌어서 걷기</dd><dt>화면 오른쪽</dt><dd>끌어서 둘러보기</dd><dt>공격</dt><dd>이어 누르면 다섯 번 베기</dd><dt>푸른 도장</dt><dd>기술</dd><dt>붉은 도장</dt><dd>오의, 다 차면 쓰기</dd><dt>경공</dt><dd>회피, 누르고 있으면 질주</dd><dt>얼굴</dt><dd>동료와 교대</dd><dt>환약</dt><dd>생명력 채우기</dd></dl></div>
 </div></main>
 <script type="module" src="src/main.js"></script>
 </body>

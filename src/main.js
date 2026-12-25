@@ -16,7 +16,8 @@ import * as FOE from './enemy.js';
 import { S, load, save as keep, reset, free, hasSave, grow, upMul, owned, forge } from './save.js';
 import { director } from './director.js';
 import { music } from './music.js';
-import { UI } from './ui.js';
+import { UI, josa } from './ui.js';
+import { hilts } from './hilts.js';
 import { CHAPTERS } from './story.js';
 import { NPC } from './npc.js';
 import { sfx, startAudio, toggleMute, audio, setVol } from './audio.js';
@@ -65,7 +66,7 @@ const ui = new UI(G), slot = (t, c = char) => 'ug.' + t + (c === CHARS[0] ? '' :
 const pick = (c, t, A) => { const k = S.gear[c.id]?.[t] ?? 0; return A[owned(c, t, k) ? k : 0] || A[0]; }, gearOf = id => { const c = CHARS.find(c => c.id === id); if (!c) return NPC[id].gear || []; return [pick(c, 'w', c.weapons), pick(c, 'a', c.armors)]; };
 function loadGear() { G.char = char; G.model = model; [G.weapon, G.armor] = gearOf(char.id); G.hat = !!char.hat && save(slot('hat')) === '1'; model.wearHat?.(G.hat); } loadGear();
 const statsOf = (w, a) => { const o = computeStats(w, a), g = grow(S.lv); o.atk = Math.round((o.atk - w.atk + w.atk * upMul(w)) * g); o.hp = Math.round((o.hp - a.hp + a.hp * upMul(a)) * g); o.def = Math.round(o.def - a.def + a.def * upMul(a)); return o; }; G.statsOf = statsOf;
-function applyGear() { const o = G.stats; G.prevStats = o; G.stats = statsOf(G.weapon, G.armor); hero.hp = o ? min(1, hero.hp / o.hp) * G.stats.hp : G.stats.hp; model.setGear(G.weapon, G.armor); fx.setPalette(G.weapon); ui.gear(); }
+function applyGear() { const o = G.stats; G.prevStats = o; G.stats = statsOf(G.weapon, G.armor); hero.hp = o ? min(1, hero.hp / o.hp) * G.stats.hp : G.stats.hp; model.setGear(G.weapon, G.armor); hilts(model, G.weapon.id); fx.setPalette(G.weapon); ui.gear(); }
 const setParty = () => { G.party = S.party.map(id => CHARS.find(c => c.id === id)).filter(Boolean); ui.gear(); };
 G.setHat = v => { if (!char.hat) return; G.hat = v; model.wearHat(v); store(slot('hat'), v ? 1 : 0); sfx('equip'); };
 let swapping = false;
@@ -75,11 +76,11 @@ G.life = id => id === char.id ? hero.hp / G.stats.hp : stateOf(id).hp; G.charge 
 function enterChar(c, m) { bench(); model.scene.visible = false; char = c; model = m; m.scene.visible = true; hero.clip = null; hero.combo = 0; hero.hurtT = 0; gp = null; const p = stateOf(c.id); loadGear(); G.stats = null; applyGear(); hero.hp = G.stats.hp * p.hp; hero.energy = p.en; hero.cdE = max(0, p.E - G.time); hero.cdQ = max(0, p.Q - G.time); store('ug.c', c.id); m.armed = undefined; m.setArmed(false); m.sway.y = hero.yaw; m.root.position.copy(hero.pos); m.root.rotation.y = hero.yaw; m.resetPhysics(); }
 G.setChar = async (id, loud) => {
   const c = CHARS.find(c => c.id === id); if (!c || c === char || swapping) return false; swapping = true;
-  try { if (!ready[id]) { ui.toast(c.name + ' 오는 중', 9); await new Promise(f => setTimeout(f, 40)); } const m = await makeModel(id); enterChar(c, m); if (loud) { fx.ring(hero.pos, 1.8, .5); fx.burst(chest(), 60, 3.2, { g: -1, size: .14 }); sfx('swap'); } ui.toast(loud ? c.name + ' ' + c.hanja : '', loud ? 1.2 : .01); if (G.panel) ui.drawPanel(); return true; }
+  try { if (!ready[id]) { ui.toast(c.name + ' 오는 중', 9); await new Promise(f => setTimeout(f, 40)); } const m = await makeModel(id); enterChar(c, m); if (loud) { fx.ring(hero.pos, 1.8, .5); fx.burst(chest(), 60, 3.2, { g: -1, size: .14 }); sfx('swap'); } ui.toast(loud ? c.name : '', loud ? 1.2 : .01); if (G.panel) ui.drawPanel(); return true; }
   catch (e) { console.error(e); ui.toast('인물을 불러오지 못했습니다. 다시 시도해 주세요.', 2.5); return false; } finally { swapping = false; }
 };
 G.swap = async (i, force) => {
-  const c = G.party[i]; if (!c || c === char || swapping || hero.clip?.ult || G.stage || (!force && (hero.dead || G.swapCd > 0))) return; if (G.life(c.id) <= 0) return ui.toast(c.name + '은(는) 쓰러져 있습니다', 1);
+  const c = G.party[i]; if (!c || c === char || swapping || hero.clip?.ult || G.stage || (!force && (hero.dead || G.swapCd > 0))) return; if (G.life(c.id) <= 0) return ui.toast(josa(c.name, '은', '는') + ' 쓰러져 있습니다', 1);
   const hot = G.enemies.some(e => !e.dead && e.state !== 'idle' && e.pos.distanceTo(hero.pos) < 6); if (!await G.setChar(c.id, true)) return; G.swapCd = 1; hero.inv = max(hero.inv, .7);
   if (hot && hero.ground && !(G.entry > G.time)) { G.entry = G.time + 5; startClip('a5'); hero.inv = .9; ui.text(chest().setY(hero.pos.y + 2), '교대 일격!', 'ok'); G.kick = 3; }
 };
@@ -123,8 +124,8 @@ const FEEL = [.45, 1, 1.7], setFeel = i => { G.feel = FEEL[i] ?? 1; store('ug.f'
 document.querySelectorAll('#feel button').forEach((b, i) => b.onclick = () => setFeel(i)); setFeel(+(save('ug.f') ?? 2));
 function setPanel(v) { if (hero.dead) return; G.panel = v; if (v && G.fov) { G.kick = G.kickS = 0; cam.fov = G.fov; cam.updateProjectionMatrix(); } $('panel').hidden = !v; $('hud').classList.toggle('off', v); if (v) { G.prevStats = null; ui.drawPanel(); document.exitPointerLock?.(); hero.clip = null; G.lock = null; } else lockPtr(); }
 G.setFeel = i => setFeel(i); G.setGlow = v => setGlow(v); G.setVol = (k, v) => { audio[k] = v; setVol(); store('ug.' + k, v); }; for (const k of ['vol', 'music']) { const v = parseFloat(save('ug.' + k)); if (v >= 0) audio[k] = v; }
-function setGlow(v) { bloom.enabled = v; $('glow').textContent = v ? '빛 번짐 끄기' : '빛 번짐 켜기'; if (G.started) ui.toast(v ? '빛 번짐을 켰습니다' : '빛 번짐을 껐습니다', 1); try { localStorage.setItem('ug.glow', v ? 1 : 0); } catch { } }
-$('glow').onclick = () => setGlow(!bloom.enabled); setGlow(save('ug.glow') !== '0');
+function setGlow(v) { bloom.enabled = v; [...$('glow').querySelectorAll('button')].forEach((b, i) => { b.classList.toggle('on', !!i === v); b.setAttribute('aria-pressed', !!i === v); }); if (G.started) ui.toast(v ? '빛 번짐을 켰습니다' : '빛 번짐을 껐습니다', 1); try { localStorage.setItem('ug.glow', v ? 1 : 0); } catch { } }
+$('glow').onclick = e => { const b = e.target.closest('button'); if (b) setGlow(b.textContent === '켜기'); }; setGlow(save('ug.glow') !== '0');
 const begin = async () => { G.started = true; $('keyslot').append($('keys')); $('keys').hidden = false; $('title').classList.add('gone'); $('hud').hidden = false; startAudio(); setVol(); music.start(); lockPtr(); G.camYaw = hero.yaw; G.camPitch = .16; };
 $('go').onclick = async () => { if (G.started) return; if (!S.v || S.free) load(); await begin(); if (S.end && S.ch >= CHAPTERS.length) { setParty(); return dir.free(); } dir.begin(min(S.ch, CHAPTERS.length - 1), S.ch < CHAPTERS.length ? S.step : 0); };
 $('new').onclick = async () => { if (G.started) return; if (hasSave() && !$('new').dataset.ok) { $('new').dataset.ok = 1; $('new').textContent = '지금까지의 이야기를 지우고 시작하기'; return; } reset(); keep(); G.ps = {}; setParty(); await G.setChar('unhwi'); applyGear(); await begin(); dir.begin(0, 0); };
@@ -312,7 +313,7 @@ const dir = director({ G, scene, hero, fx, ui, api: { travel, fade, put, heal, r
 if (FOE.makeFoeAsync) import('./threat.js').then(m => G.threat = m.threat({ G, hero, fx, sfx, groundAt, scene }));
 dir.free = async (id = G.area) => { ui.chapter({ no: '', name: areaOf(id).name }); ui.goal(S.free ? '연습장. 봇짐에서 인물과 장비 바꾸기' : '봇짐의 지도에서 갈 곳 고르기', ''); dir.st.step = null; dir.st.pend = false; dir.st.trial = null; dir.st.k = null; dir.unmark(); dir.dropAll(); await travel(id); dir.st.lv = S.lv; dir.chests(); if (S.free) { await practice(); if (G.enemies.length > 5) dir.clearFoes(), await practice(); } };
 G.goto = async (ch, what) => { setPanel(false); if (what === 'trial') return dir.trial(CHAPTERS[ch].area); if (S.free) return dir.free(CHAPTERS[ch].area); if (ch === S.ch) return dir.begin(ch, S.step); dir.begin(ch, 0, true); };
-async function ending() { await fade(1, 1.2); S.ch = CHAPTERS.length; S.step = 0; keep(); document.exitPointerLock?.(); $('hud').hidden = true; $('credits').hidden = false; await fade(0, 1); music.area('title'); }
+async function ending() { await fade(1, 1.2); S.ch = CHAPTERS.length; S.step = 0; keep(); document.exitPointerLock?.(); $('hud').hidden = true; $('cast').innerHTML = CHARS.map(c => `<li><img src="art/${c.id}.webp" alt="">${c.name}</li>`).join(''); $('credits').hidden = false; await fade(0, 1); music.area('title'); }
 $('how').onclick = () => { const k = $('keys'); k.hidden = !k.hidden; $('how').setAttribute('aria-expanded', !k.hidden); };
 $('cend').onclick = async () => { $('credits').hidden = true; $('hud').hidden = false; dir.free('danpung'); };
 $('talk').onclick = e => { if (e.target.id === 'tskip') dir.skip(); else if (e.target.id === 'tauto') { S.auto = !S.auto; $('tauto').classList.toggle('on', S.auto); } else dir.next(); };
