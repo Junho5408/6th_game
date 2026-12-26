@@ -66,7 +66,7 @@ card(a, b, c = '', t = 3, art = '') { const e = this.n.card, [m, p, d] = e.child
     let boss = null;
     for (const e of g.enemies) {
       if (e.elite) { if (!e.dead && (e.state !== 'idle' || g.dir?.st.boss === e)) boss = e; continue; } let b = this.bars.get(e); if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<span></span><u><i></i></u>'; b.firstChild.textContent = e.name; n.float.append(b); this.bars.set(e, b); }
-      const d = e.pos.distanceTo(H.pos), q = !e.dead && !e.hidden && !g.stage && d < 18 && this.project(e.pos.clone().setY(e.pos.y + (e.barY || 2.15)), cam, w, h); b.q = q && !this.walls().some(r => Math.abs(q[0] - r[0]) < r[2] + 34 && Math.abs(q[1] - 14 - r[1]) < r[3] + 14) ? q : null; b.style.display = b.q ? '' : 'none'; if (b.q) { b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; sx(b.querySelector('i'), e.hp / e.maxHp); }
+      const d = e.pos.distanceTo(H.pos), q = !e.dead && !e.hidden && !g.stage && d < 18 && this.project(e.pos.clone().setY(e.pos.y + (e.barY || 2.15)), cam, w, h); b.q = q && q[0] > 44 && q[0] < w - 44 && !this.walls().some(r => Math.abs(q[0] - r[0]) < r[2] + 44 && Math.abs(q[1] - 14 - r[1]) < r[3] + 14) ? q : null; b.style.display = b.q ? '' : 'none'; if (b.q) { b.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-100%)`; sx(b.querySelector('i'), e.hp / e.maxHp); }
     }
     for (const [e, b] of this.bars) if (!g.enemies.includes(e)) { b.remove(); this.bars.delete(e); }
     n.boss.hidden = !boss || g.stage; if (boss) { sx(n.bh, boss.hp / boss.maxHp); sx(n.bp, boss.broken > 0 ? 1 : boss.poise / boss.maxPoise); n.bp.classList.toggle('br', boss.broken > 0); if (n.bname.textContent !== boss.name) n.bname.textContent = boss.name; }
