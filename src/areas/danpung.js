@@ -12,7 +12,7 @@ function hill(x, z) {
   h += pow(smooth(42, 100, abs(x)), 1.5) * 26 * smooth(-75, -20, z) + smooth(62, 110, z) * 22; return h - smooth(44, 95, -z) * 42;
 }
 export function groundAt(x, z) { const r = hypot(x, z); let h = hill(x, z); if (r < ARENA) h = max(h, .42); else if (r < ARENA + 1.1) h = max(h, .42 - floorStep((r - ARENA) / 1.1) * .42); return h; }
-const floorStep = t => Math.ceil(t * 3) / 3;
+const floorStep = t => Math.floor(t * 3) / 3; // 보이는 돌단과 같은 높이
 
 const GROUND = `
 vec3 groundCol(vec2 p,float path){

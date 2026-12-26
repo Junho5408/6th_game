@@ -34,7 +34,7 @@ export class Arms extends PipeIK { // o: {stance, stride, idle, air(s, t), sole,
     this.w = go(this.w, body, act ? 14 : 5, 6); this.wa = go(this.wa, 1, 14, 7);
     const T = act ? sample(act, s.clipT) : !gr ? this.o.air(s, this.t) : still ? this.stance(s, this.t, 0) : this.stride(s, this.c || this.idle), sp = act ? 32 : !gr ? 13 : still ? 7.5 : 15;
     if (!this.c) this.c = T; else for (const n of KEYS) { const k = 1 - Math.exp(-sp * LAGS[n] * dt); this.c[n] = this.c[n].map((x, i) => { let y = T[n][i]; if (i === 0 && (n === 'R' || n === 'Rd' || n === 'L' || n === 'Ld') && !act) y = x + Math.atan2(sin(y - x), cos(y - x)); return lerp(x, y, k); }); }
-    this.g = [0, 0]; if (s.ground && gr) { const a = s.yaw + (s.spin || 0), S = sin(a), C = cos(a); ['fr', 'fl'].forEach((f, i) => { const [x, z] = this.c[f]; this.g[i] = clamp(s.ground(s.pos.x + x * C + z * S, s.pos.z - x * S + z * C) - s.pos.y, -.18, .2) * (1 - min(1, this.c.up[0] * 6)); }); } this.gs = this.gs ? this.gs.map((x, i) => lerp(x, this.g[i], 1 - Math.exp(-14 * dt))) : this.g;
+    this.g = [0, 0]; if (s.ground && gr) { const a = s.yaw + (s.spin || 0), S = sin(a), C = cos(a); ['fr', 'fl'].forEach((f, i) => { const [x, z, w] = this.c[f]; let y = -9; for (const k of [-.05, .03, .12]) { const X = x + sin(w) * k, Z = z + cos(w) * k; y = max(y, s.ground(s.pos.x + X * C + Z * S, s.pos.z - X * S + Z * C)); } /* 뒤꿈치부터 앞코까지 가장 높은 단에 얹는다 */ this.g[i] = clamp(y - s.pos.y, -.18, .3) * (1 - min(1, this.c.up[0] * 6)); }); } this.gs = this.gs ? this.gs.map((x, i) => lerp(x, this.g[i], 1 - Math.exp(-(this.g[i] > x ? 45 : 14) * dt))) : this.g;
     this.solve(this.c);
   }
   solve(c) {
