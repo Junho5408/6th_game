@@ -112,5 +112,5 @@ export function threat({ G, hero, fx, sfx, groundAt, scene }) {
     for (const s of spikes) { if (s.t < 0) continue; const u = s.t / s.life, h = s.h * (1 - Math.pow(1 - min(1, s.t * 11), 3)) * (1 - smooth(.6, 1, u)); q.setFromEuler(new THREE.Euler(s.rx, s.ry, s.rz)); spikeI.setMatrixAt(k, M4.compose(tmp.set(s.x, s.y, s.z), q, S.set(s.w, max(h, .001), s.w))); spikeI.setColorAt(k++, s.c); } flush(spikeI, k);
   }
   function flush(m, n) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
-  return T;
+  T.root = root; return T;
 }
