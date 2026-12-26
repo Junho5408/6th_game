@@ -1,10 +1,10 @@
 // 령아: 흑무의 소리를 듣는 무녀. 흰 겉옷에 연보라 주름치마, 넓은 소매, 방울 단 긴 댕기, 고리마다 방울이 우는 지팡이
 import * as THREE from 'three';
 import * as DATA from '../../model/ryeonga/ryeonga.js';
-import { V, sin, cos, PI, max, min, abs, pow, lerp, smooth, toon, mesh, sweepGeo } from '../util.js';
+import { V, sin, cos, PI, max, min, abs, pow, lerp, smooth, clamp, toon, mesh, sweepGeo } from '../util.js';
 import { Chain } from '../hero.js';
 import { loadModel } from '../body.js';
-import { Cast, P, ease, breathe, face, finish, canvas, ctex, BUMP, CREASE, dye, gear, blades, tunic, bands, CROSS, LAY, skirts, tail, hang, brace, veil, wide, sleeves, rod, tuft, legwear, robe, blouse, silkO, leatherC, leatherO, f3 } from './kit.js';
+import { Cast, P, ease, breathe, face, finish, canvas, ctex, BUMP, CREASE, dye, gear, blades, tunic, bands, CROSS, LAY, skirts, tail, hang, brace, veil, sweptBang, wide, sleeves, rod, tuft, legwear, robe, blouse, silkO, leatherC, leatherO, f3 } from './kit.js';
 
 /* ---------- 자수: 방울꽃 가지(빨강)와 구름·별(초록) ---------- */
 function bellTex() { const [c, g] = canvas(2048, 1024); const bell = (x, y, r) => { g.beginPath(); g.moveTo(x - r * .3, y - r); g.bezierCurveTo(x - r, y - r * .6, x - r * .7, y + r * .3, x - r * 1.05, y + r * .75); g.quadraticCurveTo(x - r * .5, y + r * .5, x, y + r * .85); g.quadraticCurveTo(x + r * .5, y + r * .5, x + r * 1.05, y + r * .75); g.bezierCurveTo(x + r * .7, y + r * .3, x + r, y - r * .6, x + r * .3, y - r); g.closePath(); g.fillStyle = 'rgba(255,0,0,.75)'; g.fill(); }; g.lineWidth = 6; for (let i = 0; i < 10; i++) { const x = i * 208 + 60, d = i % 2 ? 1 : -1; g.strokeStyle = '#0f0'; g.beginPath(); g.moveTo(x, 1010); g.bezierCurveTo(x - 20 * d, 880, x + 10 * d, 760, x + 80 * d, 680 + 40 * (i % 3)); g.stroke(); for (let k = 0; k < 5; k++) { const t = .2 + k * .19, y = 1000 - t * 300; bell(x + (k % 2 ? 1 : -1) * 34 + 60 * d * t * t, y, 32 - k * 3); } }
@@ -14,7 +14,7 @@ function bellTex() { const [c, g] = canvas(2048, 1024); const bell = (x, y, r) =
 const IDLE = P({ h: [.025, -.008, 0], hr: [0, -.10, .04], s: [-.03, .08, -.05], l: [.05, .04, .06], R: [-.62, -.44, .56], Rd: [-1.0, 1.52], Rp: [-.8, -1, -.1], L: [.10, -.48, .58], Lp: [1, -.8, 0], Lw: [0, 0, 0], fr: [-.06, .02, -.18, 0, 0], fl: [.06, -.02, .22, 0, 0] });
 const GUARD = P({ h: [-.01, -.05, -.02], hr: [.04, -.40, 0], s: [.04, -.24, .02], l: [0, .04, 0], R: [-.60, -.60, .66], Rd: [.35, .62], Rp: [-1, -.6, -.3], L: [.2, -.35, .75], Lp: [.7, -1, 0], fr: [-.10, -.18, -.7, 0, 0], fl: [.08, .20, .10, 0, 0], g: [.30, 1, 1] });
 const p = o => P(o, GUARD), K = {
-  a1w: p({ h: [0, -.08, -.06], s: [.04, -.45, 0], hr: [.04, -.7, 0], R: [-1.5, -.45, .62], Rd: [.05, .25] }), a1h: p({ h: [0, -.10, .13], s: [.12, .20, 0], hr: [.10, -.1, 0], R: [-.10, -.10, .88], Rd: [.02, .18], fr: [-.11, -.26, -.8, 0, .6], fl: [.07, .36, .06, 0, 0] }),
+  a1w: p({ h: [0, -.08, -.06], s: [.04, -.45, 0], hr: [.04, -.7, 0], R: [-1.5, -.45, .62], Rd: [.05, .25] }), a1h: p({ h: [0, -.10, .13], s: [.12, .20, 0], hr: [.10, -.1, 0], R: [-.26, -.12, .90], Rd: [.36, .0], fr: [-.11, -.26, -.8, 0, .6], fl: [.07, .36, .06, 0, 0] }),
   a2w: p({ h: [.03, -.10, 0], s: [.12, .45, .05], hr: [.08, .4, 0], R: [.40, -.40, .72], Rd: [1.45, .1], Rp: [-1, -.2, .2], g: [-.3, 1, 1] }), a2h: p({ h: [-.03, -.08, .06], s: [.06, -.50, -.06], hr: [.04, -.45, 0], R: [-1.15, -.05, .88], Rd: [-1.2, .20], Rp: [-.4, -1, -.4], g: [.35, 0, 1], L: [1.3, -.2, .8], fr: [-.12, .28, -.4, 0, 0], fl: [.12, -.22, .5, 0, .7] }),
   a3w: p({ h: [0, -.16, 0], s: [.26, -.3, 0], hr: [.16, -.3, 0], R: [-.9, -.80, .70], Rd: [-.4, -.55] }), a3h: p({ h: [0, .05, .06], s: [-.18, .22, .05], hr: [-.10, .1, 0], l: [0, -.18, 0], R: [-.10, .72, .86], Rd: [.2, 1.15], Rp: [-1, .1, -.2], g: [-.32, 1, 1], fr: [-.08, .20, -.2, .02, .6], fl: [.08, -.14, .4, 0, 1.0], up: [.08] }),
   a4w: p({ h: [.03, -.12, 0], s: [.14, .35, .05], R: [.35, -.4, .72], Rd: [1.5, 0], g: [-.3, 1, 1] }), a4m: p({ h: [.02, -.04, 0], s: [.04, -.1, -.08], hr: [.04, 0, .06], R: [-1.35, .05, .94], Rd: [-1.55, .05], Rp: [-.4, -1, -.3], L: [1.45, .15, .92], g: [.3, 0, 1], fr: [-.07, .06, -.3, .10, .8], fl: [.05, -.02, .2, 0, .7] }), a4h: p({ h: [-.02, -.12, .04], s: [.12, -.35, -.06], hr: [.08, -.3, 0], R: [-1.2, -.25, .92], Rd: [-1.4, .05], Rp: [-.4, -1, -.4], L: [1.7, .3, .92], g: [.3, 0, 1], fr: [-.14, .26, -.4, 0, 0], fl: [.13, -.28, .7, 0, .8] }),
@@ -40,6 +40,7 @@ function stride(s, base) { const k = smooth(3, 5.5, s.speed), c = cos(s.phase - 
 
 const BELL = [[.001, .012], [.0035, .012], [.0045, .006], [.0125, .001], [.0155, -.010], [.0150, -.020], [.0105, -.029], [.001, -.032]].reverse();
 /* ---------- 고리 지팡이. 방울은 늘 아래로 매달린다 ---------- */
+const SA = V(), SB = V(), SC = V(), SP = V();
 function staff(H, scene) {
   const { M } = H, g = new THREE.Group(), S = (a, at) => mesh(a, M.metal, g, at); mesh(rod([[.010, -.92], [.0125, -.5], [.0125, .4], [.0115, .70]], 1, 14), M.shaft, g); S(rod([[.001, -1.0], [.008, -.98], [.017, -.94], [.014, -.90], [.011, -.885]])); for (const z of [-.40, .14, .30]) S(rod([[.0122, z - .010], [.0165, z], [.0122, z + .010]])); mesh(rod([[.0142, -.36], [.0148, 0], [.0142, .10]]), M.wrap, g);
   S(rod([[.0115, .66], [.020, .68], [.024, .70], [.015, .73], [.018, .76], [.010, .80]])); const Z = .915, R = .115; const ring = (r, t, z) => S(new THREE.TorusGeometry(r, t, 12, 56).rotateY(PI / 2), [0, 0, z]); // 고리는 앞뒤(Y·Z) 면에 놓인다
@@ -52,7 +53,7 @@ export default class Ryeonga extends Cast {
   constructor(parent) { super(parent, loadModel(DATA, 'ryeonga/')); this.start({ clips: CLIPS, idle: IDLE, stance: breathe(IDLE, GUARD), stride, air, reach: [-.6, .55], moods: { calm: { smile: .22, close: .12 }, fight: { browAngry: .3, browSad: .2, eyeAngry: .15 }, shout: { browAngry: .5, eyeAngry: .25, mouthA: .35 } } }); }
   build(scene, AT, J) {
     dye(this, { tB: bellTex() }); const M = this.M = { blade: blades() }, H = this, N = AT.neck.y, W = this.W = AT.hips.y + .100, WR = AT.wrL.x;
-    face(this, { hair: { root: 0x2e283c, mid: 0x4e4560, tip: 0xa08cb0, shine: 0x4a4458, y: [-.18, -.62] }, brow: 0x4a3c62, line: 0x2e2038, lash: 0x1c1524, skin: 0xfaf1ee });
+    face(this, { cap: 1, hair: { root: 0x2e283c, mid: 0x4e4560, tip: 0xa08cb0, shine: 0x4a4458, y: [-.18, -.62] }, brow: 0x4a3c62, line: 0x2e2038, lash: 0x1c1524, skin: 0xfaf1ee });
     Object.assign(M, { metal: toon(0xd0b070, { rim: .3, metal: 1 }), bell: toon(0xe0b85a, { rim: .5, metal: 1 }), gem: toon(0xb090ff, { rim: .8, emissive: 0x5a30c0, ei: .6, gloss: 1.6 }), shaft: toon(0x4a2c34, { rim: .35, gloss: 1.1 }), wrap: H.mk({ fColor: 'float w=abs(fract(vH.y*14.+vH.x*2.)-.5);diffuseColor.rgb=mix(cC,cC*.45,smoothstep(.34,.44,w));' }), tassel: H.mk({ fColor: 'diffuseColor.rgb=cC*(.7+.5*vn(vec2(vH.x*30.,1.)));' }), ribbon: H.mk({ fColor: 'float e=abs(cos(vH.x*6.2832));diffuseColor.rgb=mix(cB*1.02,cC,max(smoothstep(.80,.84,e),step(.90,vH.y)));diffuseColor.rgb=mix(diffuseColor.rgb,tr,ln(vH.y-.89,.010)+step(.985,vH.y));', fOut: silkO('.3') }, '.3') });
     M.coat = H.mk({ ...LAY, fPars: 'float sv=0.;float fh(vec2 t){return .026*rdg(t.x*32.+.7*sin(t.y*4.+t.x*9.),2.1)*smoothstep(.0,.18,t.y)*(.45+.55*t.y);}', fNormal: BUMP, fColor: `{vec3 m=texture2D(tB,vec2(vH.x,1.-vH.y)).rgb;diffuseColor.rgb=mix(cA,cD*1.15,smoothstep(.55,1.05,vH.y)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,cD*.85,m.r*.75);diffuseColor.rgb=mix(diffuseColor.rgb,tr,m.g*.65);sv=m.g*.5;float x=min(vH.x,1.-vH.x)*1.5,y=(1.-vH.y)*.8,e=min(x,y);diffuseColor.rgb=mix(diffuseColor.rgb,cC*.95,step(e,.026));diffuseColor.rgb=mix(diffuseColor.rgb,tr,max(step(e,.0036),max(ln(e-.028,.0013),ln(e-.035,.0008))));if(!gl_FrontFacing)diffuseColor.rgb=cD*(.55+.3*vn(vec2(vH.x*40.,vH.y*2.)));}`, fOut: `${CREASE()}if(gl_FrontFacing)${silkO('.35')}outgoingLight+=hA*hP*.35*smoothstep(.92,1.,vH.y);` }, '.3');
     M.skirt = H.mk({ ...LAY, fPars: 'float fh(vec2 t){float s=fract(t.x*30.);return .016*(.5+.5*t.y)*(1.-pow(abs(s*2.-1.),2.));}', fNormal: BUMP, fColor: `{float s=fract(vH.x*30.);diffuseColor.rgb=cD*mix(.55,1.05,smoothstep(.02,.5,s))*mix(1.1,.9,vH.y);float y=(1.-vH.y)*.75;diffuseColor.rgb=mix(diffuseColor.rgb,cC,step(.012,y)*step(y,.040));diffuseColor.rgb=mix(diffuseColor.rgb,tr,max(ln(y-.040,.0013),ln(y-.012,.0013)));if(!gl_FrontFacing)diffuseColor.rgb*=.5;}`, fOut: silkO('.35') }, '.3');
@@ -74,7 +75,7 @@ export default class Ryeonga extends Cast {
     tail(H, scene, 3.0, .66, .026, M.tail); tail(H, scene, 3.35, .54, .023, M.tail);
     sleeves(H, scene, M.sleeve); for (const S of ['R', 'L']) brace(H, S, M.brace, M.metal, [[.0232, .006], [.0255, .010], [.0300, .080]], [[.010, .0250, .0024]]);
     { const g = new THREE.Group(); J.chest.add(g); const o = AT.chest, at = B.at; for (let i = 0; i < 15; i++) { const u = i / 14 * 2 - 1, a = u * 1.15, q = at(lerp(N - .115, N - .020, pow(abs(u), 1.4)), a, .024); mesh(new THREE.SphereGeometry(i === 7 ? .0105 : .0062, 10, 8), i === 7 ? M.gem : i % 2 ? M.metal : M.gem, g, [q.x - o.x, q.y - o.y, q.z - o.z]); } }
-    this.hairdo(scene, J); this.sword = staff(this, scene); this.sword.position.set(.013, -.070, .012); J.wrR.add(this.sword); finish(this, [.11, .08, .15]);
+    this.hairdo(scene, J); this.pole = staff(this, scene); this.sword = new THREE.Group(); this.sword.add(this.pole); this.slip = 0; this.sword.position.set(.013, -.070, .012); J.wrR.add(this.sword); sweptBang(this, { root: 0x2e283c, mid: 0x4e4560, tip: 0xa08cb0, shine: 0x4a4458, y: [-.18, -.62] }); finish(this, [.11, .08, .15]);
   }
   hairdo(scene, J) { // 금관과 양옆의 방울 댕기
     const { M } = this, h = J.head, S = (a, at) => mesh(a, M.metal, h, at);
@@ -89,6 +90,10 @@ export default class Ryeonga extends Cast {
   }
   grips(v) { this.fist('R'); this.bodyR.pose('L', v ? [.85, .88, .92, .96] : [.16, .20, .26, .34], v ? .9 : .3); }
   setGear(w, a) { gear(this, w, a); }
-  bladePoints(a, b) { this.sword.localToWorld(a.set(0, 0, .72)); this.sword.localToWorld(b.set(0, 0, 1.12)); }
+  bladePoints(a, b) { this.pole.localToWorld(a.set(0, 0, .72)); this.pole.localToWorld(b.set(0, 0, 1.12)); }
+  update(dt, s) { // 자루 뒤쪽이 몸통을 지나는 자세면 지팡이를 앞으로 미끄러뜨려 끝을 짧게 쥔다. 등 뒤로 꿰뚫지 않게
+    super.update(dt, s); const { hips, head } = this.J, g = this.sword; g.updateWorldMatrix(true, false); hips.getWorldPosition(SA); SB.setFromMatrixPosition(head.matrixWorld); SB.y += .12; const D = SB.clone().sub(SA), L = D.lengthSq(); let free = 1; for (let z = .16; z <= 1; z += .04) { g.localToWorld(SP.set(0, 0, -z)); const t = clamp(SC.subVectors(SP, SA).dot(D) / L, -.4, 1), r = t < .1 ? .24 : t < .75 ? .20 : .13; if (SC.addScaledVector(D, -t).lengthSq() < r * r) { free = z - .05; break; } }
+    const to = clamp(1 - free, s.clip && s.clip !== CLIPS.skill && s.clip !== CLIPS.burst ? .55 : 0, .80); this.slip = lerp(this.slip, to, 1 - Math.exp(-(to > this.slip ? 55 : 9) * dt)); this.pole.position.z = this.slip;
+  }
 }
 const BP = V(), BV = V(), BQ = new THREE.Quaternion(), DN = V(0, -1, 0); void max; void leatherC; void leatherO;
